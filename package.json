@@ -5,18 +5,22 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
+    "db:setup": "node scripts/db-setup.js",
     "dev": "node --watch src/server.js",
-    "test": "node --test"
+    "test": "node --test \"test/*.test.js\"",
+    "db:seed": "node scripts/db-setup.js --demo"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.60.0",
+    "@google/genai": "^3.6.1",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
     "express-rate-limit": "^7.4.0",
     "jsonwebtoken": "^9.0.2",
-    "multer": "^1.4.5-lts.1"
+    "multer": "^1.4.5-lts.1",
+    "pg": "^8.13.1"
   },
   "engines": {
     "node": ">=22.13"

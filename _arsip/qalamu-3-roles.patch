@@ -1,0 +1,579 @@
+diff --git a/client/src/App.jsx b/client/src/App.jsx
+index 6b31adb..40c9e75 100644
+--- a/client/src/App.jsx
++++ b/client/src/App.jsx
+@@ -8,6 +8,8 @@ import Koreksi from './pages/Koreksi';
+ import Riwayat from './pages/Riwayat';
+ import Profil from './pages/Profil';
+ import KelasVideo from './pages/KelasVideo';
++import DosenPanel from './pages/DosenPanel';
++import AdminPanel from './pages/AdminPanel';
+ 
+ function AppLayout() {
+   const { user, loading } = useAuth();
+@@ -35,6 +37,8 @@ export default function App() {
+             <Route path="riwayat" element={<Riwayat />} />
+             <Route path="profil" element={<Profil />} />
+             <Route path="video" element={<KelasVideo />} />
++            <Route path="dosen" element={<DosenPanel />} />
++            <Route path="admin" element={<AdminPanel />} />
+           </Route>
+           <Route path="*" element={<Navigate to="/" replace />} />
+         </Routes>
+diff --git a/client/src/pages/AdminPanel.jsx b/client/src/pages/AdminPanel.jsx
+new file mode 100644
+index 0000000..11f6605
+--- /dev/null
++++ b/client/src/pages/AdminPanel.jsx
+@@ -0,0 +1,47 @@
++import { useEffect, useState } from 'react';
++import { Trash2 } from 'lucide-react';
++import { api } from '../api/client';
++
++export default function AdminPanel() {
++  const [users, setUsers] = useState([]);
++
++  const load = () => api('/api/admin/users').then(setUsers).catch(() => {});
++  useEffect(() => { load(); }, []);
++
++  const changeRole = async (id, role) => {
++    await api(`/api/admin/users/${id}/role`, { method: 'PATCH', body: { role } });
++    load();
++  };
++
++  const removeUser = async (id) => {
++    await api(`/api/admin/users/${id}`, { method: 'DELETE' });
++    load();
++  };
++
++  return (
++    <div className="space-y-4">
++      <h1 className="font-display text-xl font-bold text-navy">Kelola Akun Pengguna</h1>
++      <div className="space-y-2.5">
++        {users.map((u) => (
++          <div key={u.id} className="bg-white rounded-2xl p-4 border border-[#EAE3D5] flex items-center justify-between gap-3">
++            <div className="min-w-0">
++              <p className="font-display font-bold text-sm text-navy truncate">{u.name}</p>
++              <p className="text-xs text-slate-500 truncate">{u.email}</p>
++            </div>
++            <div className="flex items-center gap-2 shrink-0">
++              <select value={u.role} onChange={(e) => changeRole(u.id, e.target.value)}
++                className="h-9 px-2.5 rounded-xl border border-[#DFD8C8] text-xs font-semibold bg-cream">
++                <option value="siswa">Siswa</option>
++                <option value="dosen">Dosen</option>
++                <option value="admin">Admin</option>
++              </select>
++              <button type="button" onClick={() => removeUser(u.id)} className="p-2 text-slate-400 hover:text-red-600">
++                <Trash2 className="w-4 h-4" />
++              </button>
++            </div>
++          </div>
++        ))}
++      </div>
++    </div>
++  );
++}
+diff --git a/client/src/pages/Dashboard.jsx b/client/src/pages/Dashboard.jsx
+index f31e45b..e58cf7b 100644
+--- a/client/src/pages/Dashboard.jsx
++++ b/client/src/pages/Dashboard.jsx
+@@ -1,6 +1,6 @@
+ import { useEffect, useState } from 'react';
+ import { Link } from 'react-router-dom';
+-import { Pencil, Search, Clock, Video } from 'lucide-react';
++import { Pencil, Search, Clock, Video, Users, Shield } from 'lucide-react';
+ import { api } from '../api/client';
+ import { useAuth } from '../context/AuthContext';
+ 
+@@ -12,12 +12,18 @@ export default function Dashboard() {
+     api('/api/reminder/today').then(setRem).catch(() => {});
+   }, []);
+ 
++  const isDosen = user?.role === 'dosen' || user?.role === 'admin';
++  const isAdmin = user?.role === 'admin';
++
+   return (
+     <div className="space-y-6">
+       <div className="flex items-center justify-between">
+         <div>
+           <p className="text-xs text-slate-500">Assalamu&apos;alaikum,</p>
+-          <h1 className="font-display text-lg font-bold text-navy">{user?.username || user?.name}</h1>
++          <div className="flex items-center gap-2">
++            <h1 className="font-display text-lg font-bold text-navy">{user?.username || user?.name}</h1>
++            <span className="px-2 py-0.5 rounded-full bg-tealbrand-50 text-tealbrand-700 text-[11px] font-semibold capitalize">{user?.role}</span>
++          </div>
+         </div>
+         <Link to="/app/koreksi" className="px-4 py-2 rounded-xl bg-tealbrand-500 text-white text-xs font-semibold">
+           + Pindai Baru
+@@ -31,18 +37,35 @@ export default function Dashboard() {
+         </Link>
+       </div>
+ 
+-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+-        {[
+-          { to: '/app/koreksi', label: 'Koreksi Tulisan', icon: Pencil },
+-          { to: '/app/koreksi', label: 'Cek Harakat', icon: Search },
+-          { to: '/app/riwayat', label: 'Riwayat', icon: Clock },
+-          { to: '/app/video', label: 'Kelas Video', icon: Video },
+-        ].map(({ to, label, icon: Icon }) => (
+-          <Link key={label} to={to} className="bg-white border border-[#EAE3D5] rounded-2xl p-4 flex flex-col items-center gap-2 hover:border-tealbrand-500 transition">
+-            <Icon className="w-5 h-5 text-tealbrand-600" />
+-            <span className="text-xs font-semibold text-navy">{label}</span>
++      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
++        <Link to="/app/koreksi" className="bg-white border border-[#EAE3D5] rounded-2xl p-4 flex flex-col items-center gap-2 hover:border-tealbrand-500 transition">
++          <Pencil className="w-5 h-5 text-tealbrand-600" />
++          <span className="text-xs font-semibold text-navy">Koreksi Tulisan</span>
++        </Link>
++        <Link to="/app/koreksi" className="bg-white border border-[#EAE3D5] rounded-2xl p-4 flex flex-col items-center gap-2 hover:border-tealbrand-500 transition">
++          <Search className="w-5 h-5 text-amberbrand-600" />
++          <span className="text-xs font-semibold text-navy">Cek Harakat</span>
++        </Link>
++        <Link to="/app/riwayat" className="bg-white border border-[#EAE3D5] rounded-2xl p-4 flex flex-col items-center gap-2 hover:border-tealbrand-500 transition">
++          <Clock className="w-5 h-5 text-tealbrand-600" />
++          <span className="text-xs font-semibold text-navy">Riwayat</span>
++        </Link>
++        <Link to="/app/video" className="bg-white border border-[#EAE3D5] rounded-2xl p-4 flex flex-col items-center gap-2 hover:border-tealbrand-500 transition">
++          <Video className="w-5 h-5 text-navy" />
++          <span className="text-xs font-semibold text-navy">Kelas Video</span>
++        </Link>
++        {isDosen && (
++          <Link to="/app/dosen" className="bg-amberbrand-100/70 border border-amberbrand-400/50 rounded-2xl p-4 flex flex-col items-center gap-2 hover:border-amberbrand-500 transition">
++            <Users className="w-5 h-5 text-amberbrand-600" />
++            <span className="text-xs font-semibold text-navy">Pantau Siswa</span>
++          </Link>
++        )}
++        {isAdmin && (
++          <Link to="/app/admin" className="bg-navy/5 border border-navy/20 rounded-2xl p-4 flex flex-col items-center gap-2 hover:border-navy transition">
++            <Shield className="w-5 h-5 text-navy" />
++            <span className="text-xs font-semibold text-navy">Kelola Akun</span>
+           </Link>
+-        ))}
++        )}
+       </div>
+ 
+       {rem && (
+diff --git a/client/src/pages/DosenPanel.jsx b/client/src/pages/DosenPanel.jsx
+new file mode 100644
+index 0000000..63edcd9
+--- /dev/null
++++ b/client/src/pages/DosenPanel.jsx
+@@ -0,0 +1,55 @@
++import { useEffect, useState } from 'react';
++import { api } from '../api/client';
++
++export default function DosenPanel() {
++  const [students, setStudents] = useState([]);
++  const [selected, setSelected] = useState(null);
++  const [corrections, setCorrections] = useState([]);
++
++  useEffect(() => {
++    api('/api/dosen/students').then(setStudents).catch(() => {});
++  }, []);
++
++  const openStudent = async (s) => {
++    setSelected(s);
++    const rows = await api(`/api/dosen/students/${s.id}/corrections`).catch(() => []);
++    setCorrections(rows);
++  };
++
++  return (
++    <div className="space-y-4">
++      <h1 className="font-display text-xl font-bold text-navy">Pantau Progres Siswa</h1>
++      <div className="space-y-2.5">
++        {students.map((s) => (
++          <button key={s.id} type="button" onClick={() => openStudent(s)}
++            className="w-full text-left bg-white rounded-2xl p-4 border border-[#EAE3D5] hover:border-tealbrand-500 flex items-center justify-between transition">
++            <div>
++              <p className="font-display font-bold text-sm text-navy">{s.name}</p>
++              <p className="text-xs text-slate-500">{s.email} · {s.total_corrections} koreksi</p>
++            </div>
++            <span className="px-3 py-1 rounded-full bg-tealbrand-50 text-tealbrand-700 text-xs font-bold">
++              Rata-rata: {s.average_score ?? '–'}
++            </span>
++          </button>
++        ))}
++        {!students.length && <p className="text-sm text-slate-400 text-center py-8">Belum ada siswa terdaftar.</p>}
++      </div>
++
++      {selected && (
++        <div className="bg-white rounded-3xl p-5 border border-[#EAE3D5] space-y-3">
++          <h2 className="font-display font-bold text-sm text-navy">Riwayat Koreksi: {selected.name}</h2>
++          {corrections.map((c) => (
++            <div key={c.id} className="p-3 rounded-xl bg-cream border border-[#EAE3D5]">
++              <div className="flex justify-between items-center">
++                <span className="font-arabic text-lg" dir="rtl">{c.corrected_text}</span>
++                <span className="text-xs font-bold text-tealbrand-700">Skor {c.score}</span>
++              </div>
++              {c.feedback && <p className="text-xs text-slate-600 mt-1">{c.feedback}</p>}
++            </div>
++          ))}
++          {!corrections.length && <p className="text-xs text-slate-400">Siswa ini belum memiliki riwayat koreksi.</p>}
++        </div>
++      )}
++    </div>
++  );
++}
+diff --git a/client/src/pages/KelasVideo.jsx b/client/src/pages/KelasVideo.jsx
+index 4c7bcf1..ea43bb0 100644
+--- a/client/src/pages/KelasVideo.jsx
++++ b/client/src/pages/KelasVideo.jsx
+@@ -1,26 +1,74 @@
+ import { useEffect, useState } from 'react';
++import { Trash2, Plus } from 'lucide-react';
+ import { api } from '../api/client';
++import { useAuth } from '../context/AuthContext';
+ 
+ export default function KelasVideo() {
++  const { user } = useAuth();
+   const [videos, setVideos] = useState([]);
+   const [q, setQ] = useState('');
++  const [title, setTitle] = useState('');
++  const [link, setLink] = useState('');
++  const [showAdd, setShowAdd] = useState(false);
+ 
+-  useEffect(() => {
+-    api('/api/videos').then(setVideos).catch(() => {});
+-  }, []);
++  const canManage = user?.role === 'dosen' || user?.role === 'admin';
++
++  const load = () => api('/api/videos').then(setVideos).catch(() => {});
++  useEffect(() => { load(); }, []);
++
++  const addVideo = async (e) => {
++    e.preventDefault();
++    const fd = new FormData();
++    fd.append('title', title);
++    fd.append('link', link);
++    await api('/api/videos', { method: 'POST', body: fd });
++    setTitle('');
++    setLink('');
++    setShowAdd(false);
++    load();
++  };
++
++  const delVideo = async (id) => {
++    await api(`/api/videos/${id}`, { method: 'DELETE' });
++    load();
++  };
+ 
+   const filtered = videos.filter((v) => v.title.toLowerCase().includes(q.toLowerCase()));
+ 
+   return (
+     <div className="space-y-4">
+-      <h1 className="font-display text-xl font-bold text-navy">Kelas Video</h1>
++      <div className="flex items-center justify-between">
++        <h1 className="font-display text-xl font-bold text-navy">Kelas Video</h1>
++        {canManage && (
++          <button type="button" onClick={() => setShowAdd(!showAdd)} className="px-3 py-1.5 rounded-xl bg-tealbrand-500 text-white text-xs font-semibold flex items-center gap-1">
++            <Plus className="w-4 h-4" /> Tambah Video
++          </button>
++        )}
++      </div>
++
++      {showAdd && canManage && (
++        <form onSubmit={addVideo} className="bg-white rounded-2xl p-4 border border-[#EAE3D5] space-y-3">
++          <input value={title} onChange={(e) => setTitle(e.target.value)} required placeholder="Judul Video" className="w-full h-10 px-3 rounded-xl border border-[#DFD8C8] text-sm" />
++          <input type="url" value={link} onChange={(e) => setLink(e.target.value)} required placeholder="Tautan YouTube / Video" className="w-full h-10 px-3 rounded-xl border border-[#DFD8C8] text-sm" />
++          <button type="submit" className="w-full h-10 rounded-xl bg-navy text-white text-xs font-semibold">Simpan Video</button>
++        </form>
++      )}
++
+       <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari judul video..."
+         className="w-full h-11 px-4 rounded-2xl border border-[#DFD8C8] bg-white text-sm" />
++
+       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+         {filtered.map((v) => (
+-          <div key={v.id} className="bg-white rounded-2xl p-4 border border-[#EAE3D5]">
+-            <h3 className="font-display text-sm font-bold text-navy">{v.title}</h3>
+-            <p className="text-[11px] text-slate-400 mt-1">{v.created_at}</p>
++          <div key={v.id} className="bg-white rounded-2xl p-4 border border-[#EAE3D5] flex items-start justify-between gap-2">
++            <div>
++              <h3 className="font-display text-sm font-bold text-navy">{v.title}</h3>
++              {v.link_url && <a href={v.link_url} target="_blank" rel="noreferrer" className="text-xs text-tealbrand-600 hover:underline mt-1 inline-block">Buka Video →</a>}
++            </div>
++            {canManage && (
++              <button type="button" onClick={() => delVideo(v.id)} className="text-slate-400 hover:text-red-600 p-1">
++                <Trash2 className="w-4 h-4" />
++              </button>
++            )}
+           </div>
+         ))}
+       </div>
+diff --git a/client/src/pages/Login.jsx b/client/src/pages/Login.jsx
+index 098aba3..36122b3 100644
+--- a/client/src/pages/Login.jsx
++++ b/client/src/pages/Login.jsx
+@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
+ 
+ export default function Login() {
+   const [mode, setMode] = useState('login');
+-  const [role, setRole] = useState('user');
++  const [role, setRole] = useState('siswa');
+   const [name, setName] = useState('');
+   const [email, setEmail] = useState('');
+   const [password, setPassword] = useState('');
+@@ -23,7 +23,7 @@ export default function Login() {
+       const endpoint = mode === 'login' ? '/api/auth/login' : '/api/auth/register';
+       const body = mode === 'login'
+         ? { email, password, role }
+-        : { name, email, password, role, admin_code: role === 'admin' ? adminCode : undefined };
++        : { name, email, password, role, admin_code: role !== 'siswa' ? adminCode : undefined };
+       const data = await api(endpoint, { method: 'POST', body });
+       setToken(data.token);
+       await refreshUser();
+@@ -43,11 +43,15 @@ export default function Login() {
+           {mode === 'login' ? 'Ahlan Wasahlan!' : 'Bikin Akun Baru'}
+         </h2>
+ 
+-        <div className="grid grid-cols-2 p-1 rounded-xl bg-cream border border-[#E6DFD1] mt-4">
+-          {['user', 'admin'].map((r) => (
+-            <button key={r} type="button" onClick={() => setRole(r)}
+-              className={`py-2 text-xs rounded-lg transition ${role === r ? 'bg-tealbrand-500 text-white font-semibold' : 'text-slate-600'}`}>
+-              {r === 'user' ? 'Pengguna' : 'Admin'}
++        <div className="grid grid-cols-3 p-1 rounded-xl bg-cream border border-[#E6DFD1] mt-4">
++          {[
++            { id: 'siswa', label: 'Siswa/Siswi' },
++            { id: 'dosen', label: 'Dosen' },
++            { id: 'admin', label: 'Admin' },
++          ].map((r) => (
++            <button key={r.id} type="button" onClick={() => setRole(r.id)}
++              className={`py-2 text-xs rounded-lg transition ${role === r.id ? 'bg-tealbrand-500 text-white font-semibold' : 'text-slate-600'}`}>
++              {r.label}
+             </button>
+           ))}
+         </div>
+diff --git a/migration_3_roles.sql b/migration_3_roles.sql
+new file mode 100644
+index 0000000..0fd2e46
+--- /dev/null
++++ b/migration_3_roles.sql
+@@ -0,0 +1,5 @@
++-- Jalankan sekali di Query Tool pgAdmin 4 pada database `qalamu`
++ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
++UPDATE users SET role = 'siswa' WHERE role = 'user';
++ALTER TABLE users ALTER COLUMN role SET DEFAULT 'siswa';
++ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('siswa', 'dosen', 'admin'));
+diff --git a/schema.sql b/schema.sql
+index 549628c..30a5507 100644
+--- a/schema.sql
++++ b/schema.sql
+@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS users (
+   password_hash TEXT NOT NULL,
+   username TEXT UNIQUE,
+   gender TEXT CHECK (gender IN ('laki-laki', 'perempuan')),
+-  role TEXT NOT NULL DEFAULT 'user',
++  role TEXT NOT NULL DEFAULT 'siswa' CHECK (role IN ('siswa', 'dosen', 'admin')),
+   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+ );
+ 
+diff --git a/src/routes/admin.js b/src/routes/admin.js
+new file mode 100644
+index 0000000..e9ac9ab
+--- /dev/null
++++ b/src/routes/admin.js
+@@ -0,0 +1,53 @@
++const express = require('express');
++const db = require('../db');
++const auth = require('../middleware/auth');
++
++const router = express.Router();
++router.use(auth);
++
++async function adminOnly(req, res, next) {
++  try {
++    const u = await db.get('SELECT role FROM users WHERE id = $1', [req.user.id]);
++    if (!u || u.role !== 'admin')
++      return res.status(403).json({ message: 'Akses khusus admin' });
++    next();
++  } catch (err) {
++    next(err);
++  }
++}
++
++router.get('/users', adminOnly, async (req, res, next) => {
++  try {
++    const rows = await db.all(
++      'SELECT id, name, email, username, role, created_at FROM users ORDER BY id DESC'
++    );
++    res.json(rows);
++  } catch (err) {
++    next(err);
++  }
++});
++
++router.patch('/users/:id/role', adminOnly, async (req, res, next) => {
++  try {
++    const { role } = req.body;
++    if (!['siswa', 'dosen', 'admin'].includes(role))
++      return res.status(400).json({ message: 'Role tidak valid' });
++    await db.query('UPDATE users SET role = $1 WHERE id = $2', [role, req.params.id]);
++    res.json({ message: 'Role pengguna diperbarui', role });
++  } catch (err) {
++    next(err);
++  }
++});
++
++router.delete('/users/:id', adminOnly, async (req, res, next) => {
++  try {
++    if (Number(req.params.id) === req.user.id)
++      return res.status(400).json({ message: 'Tidak dapat menghapus akun sendiri' });
++    await db.query('DELETE FROM users WHERE id = $1', [req.params.id]);
++    res.json({ message: 'Akun dihapus' });
++  } catch (err) {
++    next(err);
++  }
++});
++
++module.exports = router;
+diff --git a/src/routes/auth.js b/src/routes/auth.js
+index c5b09c2..07b5285 100644
+--- a/src/routes/auth.js
++++ b/src/routes/auth.js
+@@ -15,7 +15,7 @@ const loginLimiter = rateLimit({
+     res.status(429).json({ message: 'Terlalu banyak percobaan login. Coba lagi dalam 15 menit.' }),
+ });
+ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+-const ROLES = ['user', 'admin'];
++const ROLES = ['siswa', 'dosen', 'admin'];
+ const sign = (user) =>
+   jwt.sign({ id: user.id, email: user.email }, process.env.JWT_SECRET, { expiresIn: '7d' });
+ 
+@@ -35,14 +35,18 @@ router.post('/register', async (req, res, next) => {
+         message: 'Kata sandi minimal 8 karakter, mengandung 1 huruf besar dan 1 angka',
+       });
+ 
+-    const role = rawRole === undefined || rawRole === '' ? 'user' : rawRole;
+-    if (!ROLES.includes(role)) return res.status(400).json({ message: "Peran harus 'user' atau 'admin'" });
++    const role = rawRole === undefined || rawRole === '' || rawRole === 'user' ? 'siswa' : rawRole;
++    if (!ROLES.includes(role)) return res.status(400).json({ message: "Peran harus 'siswa', 'dosen', atau 'admin'" });
+     if (role === 'admin') {
+       if (!process.env.ADMIN_CODE)
+         return res.status(403).json({ message: 'Pendaftaran admin belum diaktifkan di server' });
+       if (typeof admin_code !== 'string' || admin_code !== process.env.ADMIN_CODE)
+         return res.status(403).json({ message: 'Kode admin salah' });
+     }
++    if (role === 'dosen' && process.env.DOSEN_CODE) {
++      if (typeof admin_code !== 'string' || admin_code !== process.env.DOSEN_CODE)
++        return res.status(403).json({ message: 'Kode dosen salah' });
++    }
+ 
+     const exists = await db.get('SELECT id FROM users WHERE email = $1', [email.toLowerCase()]);
+     if (exists) return res.status(409).json({ message: 'Email sudah terdaftar' });
+@@ -55,7 +59,7 @@ router.post('/register', async (req, res, next) => {
+     const user = { id: created.id, email: email.toLowerCase() };
+ 
+     res.status(201).json({
+-      message: 'Akun dibuat. Lanjutkan melengkapi profil.',
++      message: 'Akun dibuat.',
+       token: sign(user),
+       user: { id: user.id, name, email: user.email, role },
+     });
+@@ -74,12 +78,10 @@ router.post('/login', loginLimiter, async (req, res, next) => {
+     if (!user || !bcrypt.compareSync(password, user.password_hash))
+       return res.status(401).json({ message: 'Email atau kata sandi salah' });
+ 
+-    if (wantedRole !== undefined && wantedRole !== user.role)
++    const normalizedWanted = wantedRole === 'user' ? 'siswa' : wantedRole;
++    if (normalizedWanted !== undefined && normalizedWanted !== user.role)
+       return res.status(403).json({
+-        message:
+-          user.role === 'admin'
+-            ? 'Akun ini terdaftar sebagai Admin. Pilih "Admin" pada Masuk Sebagai.'
+-            : 'Akun ini bukan Admin. Pilih "Pengguna" pada Masuk Sebagai.',
++        message: `Akun ini terdaftar sebagai "${user.role}". Pilih peran "${user.role}" saat masuk.`,
+       });
+ 
+     res.json({
+@@ -91,7 +93,7 @@ router.post('/login', loginLimiter, async (req, res, next) => {
+         username: user.username,
+         gender: user.gender,
+         role: user.role,
+-        profile_complete: user.role === 'admin' || !!(user.username && user.gender),
++        profile_complete: user.role !== 'siswa' || !!(user.username && user.gender),
+       },
+     });
+   } catch (err) {
+diff --git a/src/routes/dosen.js b/src/routes/dosen.js
+new file mode 100644
+index 0000000..8a54315
+--- /dev/null
++++ b/src/routes/dosen.js
+@@ -0,0 +1,50 @@
++const express = require('express');
++const db = require('../db');
++const auth = require('../middleware/auth');
++
++const router = express.Router();
++router.use(auth);
++
++async function dosenOrAdmin(req, res, next) {
++  try {
++    const u = await db.get('SELECT role FROM users WHERE id = $1', [req.user.id]);
++    if (!u || !['dosen', 'admin'].includes(u.role))
++      return res.status(403).json({ message: 'Akses khusus dosen atau admin' });
++    next();
++  } catch (err) {
++    next(err);
++  }
++}
++
++router.get('/students', dosenOrAdmin, async (req, res, next) => {
++  try {
++    const rows = await db.all(
++      `SELECT u.id, u.name, u.email, u.username,
++              COUNT(c.id)::int AS total_corrections,
++              ROUND(AVG(c.score))::int AS average_score
++       FROM users u
++       LEFT JOIN corrections c ON c.user_id = u.id
++       WHERE u.role = 'siswa'
++       GROUP BY u.id
++       ORDER BY u.id DESC`
++    );
++    res.json(rows);
++  } catch (err) {
++    next(err);
++  }
++});
++
++router.get('/students/:id/corrections', dosenOrAdmin, async (req, res, next) => {
++  try {
++    const rows = await db.all(
++      `SELECT id, recognized_text, corrected_text, score, feedback, created_at
++       FROM corrections WHERE user_id = $1 ORDER BY id DESC LIMIT 20`,
++      [req.params.id]
++    );
++    res.json(rows);
++  } catch (err) {
++    next(err);
++  }
++});
++
++module.exports = router;
+diff --git a/src/routes/videos.js b/src/routes/videos.js
+index 69ceb77..ee25b93 100644
+--- a/src/routes/videos.js
++++ b/src/routes/videos.js
+@@ -36,8 +36,8 @@ function auth(req, res, next) {
+ async function adminOnly(req, res, next) {
+   try {
+     const u = await db.get('SELECT role FROM users WHERE id = $1', [req.user.id]);
+-    if (!u || u.role !== 'admin')
+-      return res.status(403).json({ message: 'Hanya admin yang bisa mengunggah video' });
++    if (!u || !['dosen', 'admin'].includes(u.role))
++      return res.status(403).json({ message: 'Hanya dosen atau admin yang bisa mengelola video' });
+     next();
+   } catch (err) {
+     next(err);
+diff --git a/src/server.js b/src/server.js
+index 4728ea3..c188e7a 100644
+--- a/src/server.js
++++ b/src/server.js
+@@ -28,6 +28,8 @@ app.use('/api/reminder', require('./routes/reminder'));
+ app.use('/api/corrections', require('./routes/corrections'));
+ app.use('/api/report', require('./routes/report'));
+ app.use('/api/videos', require('./routes/videos'));
++app.use('/api/dosen', require('./routes/dosen'));
++app.use('/api/admin', require('./routes/admin'));
+ 
+ app.get('*', (req, res, next) => {
+   if (req.path.startsWith('/api')) return next();

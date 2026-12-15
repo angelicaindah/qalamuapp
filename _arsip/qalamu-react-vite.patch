@@ -1,0 +1,668 @@
+diff --git a/client/index.html b/client/index.html
+new file mode 100644
+index 0000000..6e234c0
+--- /dev/null
++++ b/client/index.html
+@@ -0,0 +1,14 @@
++<!doctype html>
++<html lang="id" class="scroll-smooth">
++  <head>
++    <meta charset="UTF-8" />
++    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
++    <title>QalaMu — Koreksi Tulisan Bahasa Arab</title>
++    <link rel="preconnect" href="https://fonts.googleapis.com" />
++    <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Inter:wght@400;500;600;700&family=Jost:wght@500;600;700&display=swap" rel="stylesheet" />
++  </head>
++  <body class="bg-cream text-navy font-sans antialiased">
++    <div id="root"></div>
++    <script type="module" src="/src/main.jsx"></script>
++  </body>
++</html>
+diff --git a/client/package.json b/client/package.json
+new file mode 100644
+index 0000000..9b2fccd
+--- /dev/null
++++ b/client/package.json
+@@ -0,0 +1,23 @@
++{
++  "name": "qalamu-frontend",
++  "private": true,
++  "version": "1.0.0",
++  "type": "module",
++  "scripts": {
++    "dev": "vite",
++    "build": "vite build",
++    "preview": "vite preview"
++  },
++  "dependencies": {
++    "lucide-react": "^0.460.0",
++    "react": "^18.3.1",
++    "react-dom": "^18.3.1",
++    "react-router-dom": "^7.0.2"
++  },
++  "devDependencies": {
++    "@tailwindcss/vite": "^4.0.0",
++    "@vitejs/plugin-react": "^4.3.4",
++    "tailwindcss": "^4.0.0",
++    "vite": "^6.0.1"
++  }
++}
+diff --git a/client/src/App.jsx b/client/src/App.jsx
+new file mode 100644
+index 0000000..6b31adb
+--- /dev/null
++++ b/client/src/App.jsx
+@@ -0,0 +1,44 @@
++import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
++import { AuthProvider, useAuth } from './context/AuthContext';
++import BottomNav from './components/BottomNav';
++import Landing from './pages/Landing';
++import Login from './pages/Login';
++import Dashboard from './pages/Dashboard';
++import Koreksi from './pages/Koreksi';
++import Riwayat from './pages/Riwayat';
++import Profil from './pages/Profil';
++import KelasVideo from './pages/KelasVideo';
++
++function AppLayout() {
++  const { user, loading } = useAuth();
++  if (loading) return <div className="min-h-screen grid place-items-center text-sm text-slate-500">Memuat QalaMu...</div>;
++  if (!user) return <Navigate to="/login" replace />;
++  return (
++    <div className="min-h-screen max-w-2xl mx-auto px-5 pt-6 pb-28 bg-cream">
++      <Outlet />
++      <BottomNav />
++    </div>
++  );
++}
++
++export default function App() {
++  return (
++    <AuthProvider>
++      <BrowserRouter>
++        <Routes>
++          <Route path="/" element={<Landing />} />
++          <Route path="/login" element={<Login />} />
++          <Route path="/app" element={<AppLayout />}>
++            <Route index element={<Navigate to="dashboard" replace />} />
++            <Route path="dashboard" element={<Dashboard />} />
++            <Route path="koreksi" element={<Koreksi />} />
++            <Route path="riwayat" element={<Riwayat />} />
++            <Route path="profil" element={<Profil />} />
++            <Route path="video" element={<KelasVideo />} />
++          </Route>
++          <Route path="*" element={<Navigate to="/" replace />} />
++        </Routes>
++      </BrowserRouter>
++    </AuthProvider>
++  );
++}
+diff --git a/client/src/api/client.js b/client/src/api/client.js
+new file mode 100644
+index 0000000..320ada7
+--- /dev/null
++++ b/client/src/api/client.js
+@@ -0,0 +1,26 @@
++export const getToken = () => localStorage.getItem('qm_token');
++export const setToken = (t) => (t ? localStorage.setItem('qm_token', t) : localStorage.removeItem('qm_token'));
++
++export async function api(path, options = {}) {
++  const token = getToken();
++  const headers = { ...(options.headers || {}) };
++  if (token) headers.Authorization = `Bearer ${token}`;
++
++  let body = options.body;
++  if (body && !(body instanceof FormData)) {
++    headers['Content-Type'] = 'application/json';
++    body = JSON.stringify(body);
++  }
++
++  const res = await fetch(path, { ...options, headers, body });
++  const data = await res.json().catch(() => ({}));
++  if (!res.ok) throw new Error(data.message || 'Terjadi kesalahan');
++  return data;
++}
++
++export async function fetchProtectedImage(url) {
++  const token = getToken();
++  const res = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
++  if (!res.ok) return '';
++  return URL.createObjectURL(await res.blob());
++}
+diff --git a/client/src/components/BottomNav.jsx b/client/src/components/BottomNav.jsx
+new file mode 100644
+index 0000000..d27cfae
+--- /dev/null
++++ b/client/src/components/BottomNav.jsx
+@@ -0,0 +1,30 @@
++import { NavLink } from 'react-router-dom';
++import { Home, ScanLine, Clock, User } from 'lucide-react';
++
++const items = [
++  { to: '/app/dashboard', label: 'Beranda', icon: Home },
++  { to: '/app/koreksi', label: 'Koreksi', icon: ScanLine },
++  { to: '/app/riwayat', label: 'Riwayat', icon: Clock },
++  { to: '/app/profil', label: 'Profil', icon: User },
++];
++
++export default function BottomNav() {
++  return (
++    <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-2xl z-30 bg-white/95 backdrop-blur-md border-t border-[#EAE3D5] px-4 py-2 flex items-center justify-around">
++      {items.map(({ to, label, icon: Icon }) => (
++        <NavLink
++          key={to}
++          to={to}
++          className={({ isActive }) =>
++            `flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl text-[11px] transition ${
++              isActive ? 'text-tealbrand-600 bg-tealbrand-50 font-semibold' : 'text-slate-400 hover:text-navy'
++            }`
++          }
++        >
++          <Icon className="w-5 h-5" />
++          <span>{label}</span>
++        </NavLink>
++      ))}
++    </nav>
++  );
++}
+diff --git a/client/src/context/AuthContext.jsx b/client/src/context/AuthContext.jsx
+new file mode 100644
+index 0000000..ccb0baa
+--- /dev/null
++++ b/client/src/context/AuthContext.jsx
+@@ -0,0 +1,45 @@
++import { createContext, useContext, useEffect, useState } from 'react';
++import { api, getToken, setToken } from '../api/client';
++
++const AuthContext = createContext(null);
++
++export function AuthProvider({ children }) {
++  const [user, setUser] = useState(null);
++  const [loading, setLoading] = useState(true);
++
++  const refreshUser = async () => {
++    if (!getToken()) {
++      setUser(null);
++      setLoading(false);
++      return null;
++    }
++    try {
++      const me = await api('/api/me');
++      setUser(me);
++      return me;
++    } catch {
++      setToken(null);
++      setUser(null);
++      return null;
++    } finally {
++      setLoading(false);
++    }
++  };
++
++  useEffect(() => {
++    refreshUser();
++  }, []);
++
++  const logout = () => {
++    setToken(null);
++    setUser(null);
++  };
++
++  return (
++    <AuthContext.Provider value={{ user, setUser, loading, refreshUser, logout }}>
++      {children}
++    </AuthContext.Provider>
++  );
++}
++
++export const useAuth = () => useContext(AuthContext);
+diff --git a/client/src/index.css b/client/src/index.css
+new file mode 100644
+index 0000000..a5519ef
+--- /dev/null
++++ b/client/src/index.css
+@@ -0,0 +1,21 @@
++@import "tailwindcss";
++
++@theme {
++  --color-cream: #FAF7F2;
++  --color-sand: #F2ECE1;
++  --color-navy: #1B2234;
++  --color-tealbrand-50: #EAF7F4;
++  --color-tealbrand-100: #D0EFE8;
++  --color-tealbrand-500: #1E9B87;
++  --color-tealbrand-600: #178270;
++  --color-tealbrand-700: #12695B;
++  --color-tealbrand-800: #0E5247;
++  --color-amberbrand-100: #FEF3DC;
++  --color-amberbrand-400: #F7C25E;
++  --color-amberbrand-500: #F2B138;
++  --color-amberbrand-600: #D9941E;
++
++  --font-sans: "Inter", "Jost", system-ui, sans-serif;
++  --font-display: "Jost", "Inter", sans-serif;
++  --font-arabic: "Amiri", serif;
++}
+diff --git a/client/src/main.jsx b/client/src/main.jsx
+new file mode 100644
+index 0000000..d9cc93c
+--- /dev/null
++++ b/client/src/main.jsx
+@@ -0,0 +1,10 @@
++import { StrictMode } from 'react';
++import { createRoot } from 'react-dom/client';
++import './index.css';
++import App from './App.jsx';
++
++createRoot(document.getElementById('root')).render(
++  <StrictMode>
++    <App />
++  </StrictMode>
++);
+diff --git a/client/src/pages/Dashboard.jsx b/client/src/pages/Dashboard.jsx
+new file mode 100644
+index 0000000..f31e45b
+--- /dev/null
++++ b/client/src/pages/Dashboard.jsx
+@@ -0,0 +1,58 @@
++import { useEffect, useState } from 'react';
++import { Link } from 'react-router-dom';
++import { Pencil, Search, Clock, Video } from 'lucide-react';
++import { api } from '../api/client';
++import { useAuth } from '../context/AuthContext';
++
++export default function Dashboard() {
++  const { user } = useAuth();
++  const [rem, setRem] = useState(null);
++
++  useEffect(() => {
++    api('/api/reminder/today').then(setRem).catch(() => {});
++  }, []);
++
++  return (
++    <div className="space-y-6">
++      <div className="flex items-center justify-between">
++        <div>
++          <p className="text-xs text-slate-500">Assalamu&apos;alaikum,</p>
++          <h1 className="font-display text-lg font-bold text-navy">{user?.username || user?.name}</h1>
++        </div>
++        <Link to="/app/koreksi" className="px-4 py-2 rounded-xl bg-tealbrand-500 text-white text-xs font-semibold">
++          + Pindai Baru
++        </Link>
++      </div>
++
++      <div className="rounded-3xl bg-gradient-to-br from-tealbrand-600 to-tealbrand-700 p-6 text-white">
++        <h2 className="font-display text-xl font-bold">Tulis, koreksi, dan tingkatkan Bahasa Arabmu!</h2>
++        <Link to="/app/koreksi" className="inline-block mt-4 px-4 py-2 rounded-xl bg-amberbrand-400 text-navy text-xs font-bold">
++          Mulai Koreksi →
++        </Link>
++      </div>
++
++      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
++        {[
++          { to: '/app/koreksi', label: 'Koreksi Tulisan', icon: Pencil },
++          { to: '/app/koreksi', label: 'Cek Harakat', icon: Search },
++          { to: '/app/riwayat', label: 'Riwayat', icon: Clock },
++          { to: '/app/video', label: 'Kelas Video', icon: Video },
++        ].map(({ to, label, icon: Icon }) => (
++          <Link key={label} to={to} className="bg-white border border-[#EAE3D5] rounded-2xl p-4 flex flex-col items-center gap-2 hover:border-tealbrand-500 transition">
++            <Icon className="w-5 h-5 text-tealbrand-600" />
++            <span className="text-xs font-semibold text-navy">{label}</span>
++          </Link>
++        ))}
++      </div>
++
++      {rem && (
++        <div className="bg-white rounded-3xl p-5 border border-[#EAE3D5] text-center">
++          <span className="inline-block px-3 py-1 rounded-full bg-amberbrand-400/90 text-navy text-xs font-bold mb-3">Pengingat Hari Ini</span>
++          <p className="font-arabic text-2xl text-navy leading-loose" dir="rtl">{rem.arabic}</p>
++          <p className="text-xs font-semibold text-tealbrand-700 mt-2">{rem.latin}</p>
++          <p className="text-xs text-slate-500 mt-1">&ldquo;{rem.translation}&rdquo;</p>
++        </div>
++      )}
++    </div>
++  );
++}
+diff --git a/client/src/pages/KelasVideo.jsx b/client/src/pages/KelasVideo.jsx
+new file mode 100644
+index 0000000..4c7bcf1
+--- /dev/null
++++ b/client/src/pages/KelasVideo.jsx
+@@ -0,0 +1,29 @@
++import { useEffect, useState } from 'react';
++import { api } from '../api/client';
++
++export default function KelasVideo() {
++  const [videos, setVideos] = useState([]);
++  const [q, setQ] = useState('');
++
++  useEffect(() => {
++    api('/api/videos').then(setVideos).catch(() => {});
++  }, []);
++
++  const filtered = videos.filter((v) => v.title.toLowerCase().includes(q.toLowerCase()));
++
++  return (
++    <div className="space-y-4">
++      <h1 className="font-display text-xl font-bold text-navy">Kelas Video</h1>
++      <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari judul video..."
++        className="w-full h-11 px-4 rounded-2xl border border-[#DFD8C8] bg-white text-sm" />
++      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
++        {filtered.map((v) => (
++          <div key={v.id} className="bg-white rounded-2xl p-4 border border-[#EAE3D5]">
++            <h3 className="font-display text-sm font-bold text-navy">{v.title}</h3>
++            <p className="text-[11px] text-slate-400 mt-1">{v.created_at}</p>
++          </div>
++        ))}
++      </div>
++    </div>
++  );
++}
+diff --git a/client/src/pages/Koreksi.jsx b/client/src/pages/Koreksi.jsx
+new file mode 100644
+index 0000000..c6f86f1
+--- /dev/null
++++ b/client/src/pages/Koreksi.jsx
+@@ -0,0 +1,50 @@
++import { useState } from 'react';
++import { api } from '../api/client';
++
++export default function Koreksi() {
++  const [preview, setPreview] = useState('');
++  const [result, setResult] = useState(null);
++  const [busy, setBusy] = useState(false);
++  const [err, setErr] = useState('');
++
++  const onPickFile = async (e) => {
++    const file = e.target.files?.[0];
++    if (!file) return;
++    setPreview(URL.createObjectURL(file));
++    setErr('');
++    setBusy(true);
++    try {
++      const fd = new FormData();
++      fd.append('image', file);
++      const res = await api('/api/corrections', { method: 'POST', body: fd });
++      setResult(res);
++    } catch (ex) {
++      setErr(ex.message);
++    } finally {
++      setBusy(false);
++    }
++  };
++
++  return (
++    <div className="space-y-4">
++      <h1 className="font-display text-xl font-bold text-navy">Koreksi Tulisan</h1>
++      <div className="h-64 rounded-3xl bg-white border-2 border-dashed border-[#DFD7C6] flex items-center justify-center overflow-hidden">
++        {preview ? <img src={preview} alt="Pratinjau" className="w-full h-full object-contain" /> : <span className="text-sm text-slate-400">Pilih foto tulisan Arab</span>}
++      </div>
++      <label className="block text-center py-3 rounded-xl bg-tealbrand-500 hover:bg-tealbrand-600 text-white text-sm font-semibold cursor-pointer">
++        {busy ? 'Memeriksa tulisan...' : 'Unggah / Pindai Foto'}
++        <input type="file" accept="image/*" capture="environment" onChange={onPickFile} className="hidden" />
++      </label>
++      {err && <p className="text-xs text-red-600 text-center">{err}</p>}
++      {result && (
++        <div className="bg-white rounded-3xl p-5 border border-[#EAE3D5] space-y-3">
++          <div className="flex items-center justify-between">
++            <span className="font-display font-bold text-navy">Skor Evaluasi</span>
++            <span className="px-3 py-1 rounded-full bg-tealbrand-50 text-tealbrand-700 font-bold text-sm">{result.score}</span>
++          </div>
++          {result.feedback && <p className="text-xs text-slate-600 leading-relaxed">{result.feedback}</p>}
++        </div>
++      )}
++    </div>
++  );
++}
+diff --git a/client/src/pages/Landing.jsx b/client/src/pages/Landing.jsx
+new file mode 100644
+index 0000000..e990271
+--- /dev/null
++++ b/client/src/pages/Landing.jsx
+@@ -0,0 +1,35 @@
++import { Link } from 'react-router-dom';
++
++export default function Landing() {
++  return (
++    <div className="min-h-screen bg-cream text-navy">
++      <header className="sticky top-0 z-30 bg-cream/90 backdrop-blur-md border-b border-[#EAE3D5]">
++        <div className="max-w-5xl mx-auto px-5 h-16 flex items-center justify-between">
++          <span className="font-display text-xl font-bold text-tealbrand-700">QalaMu</span>
++          <Link to="/login" className="px-4 py-2 rounded-xl bg-tealbrand-500 hover:bg-tealbrand-600 text-white text-xs sm:text-sm font-semibold transition">
++            Masuk / Daftar
++          </Link>
++        </div>
++      </header>
++
++      <main className="max-w-5xl mx-auto px-5 py-14 sm:py-20">
++        <div className="max-w-2xl">
++          <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-tealbrand-50 border border-tealbrand-100 text-tealbrand-700 text-xs font-semibold mb-5">
++            Platform Koreksi Tulisan Bahasa Arab Berbasis AI
++          </span>
++          <h1 className="font-display text-3xl sm:text-5xl font-bold leading-tight">
++            Koreksi Tulisan Bahasa Arab Lebih <span className="text-tealbrand-600">Cepat &amp; Akurat</span>
++          </h1>
++          <p className="text-sm sm:text-base text-slate-600 mt-4 leading-relaxed">
++            Foto tulisan tangan Arabmu dari kamera atau galeri. QalaMu membaca harakat, memeriksa kaidah imla&apos;, nahwu, dan sharaf secara instan.
++          </p>
++          <div className="flex flex-wrap gap-3 mt-7">
++            <Link to="/login" className="px-6 py-3 rounded-xl bg-amberbrand-400 hover:bg-amberbrand-500 text-navy text-sm font-bold transition">
++              Mulai Belajar Sekarang →
++            </Link>
++          </div>
++        </div>
++      </main>
++    </div>
++  );
++}
+diff --git a/client/src/pages/Login.jsx b/client/src/pages/Login.jsx
+new file mode 100644
+index 0000000..098aba3
+--- /dev/null
++++ b/client/src/pages/Login.jsx
+@@ -0,0 +1,81 @@
++import { useState } from 'react';
++import { useNavigate } from 'react-router-dom';
++import { api, setToken } from '../api/client';
++import { useAuth } from '../context/AuthContext';
++
++export default function Login() {
++  const [mode, setMode] = useState('login');
++  const [role, setRole] = useState('user');
++  const [name, setName] = useState('');
++  const [email, setEmail] = useState('');
++  const [password, setPassword] = useState('');
++  const [adminCode, setAdminCode] = useState('');
++  const [error, setError] = useState('');
++  const [busy, setBusy] = useState(false);
++  const { refreshUser } = useAuth();
++  const navigate = useNavigate();
++
++  const submit = async (e) => {
++    e.preventDefault();
++    setError('');
++    setBusy(true);
++    try {
++      const endpoint = mode === 'login' ? '/api/auth/login' : '/api/auth/register';
++      const body = mode === 'login'
++        ? { email, password, role }
++        : { name, email, password, role, admin_code: role === 'admin' ? adminCode : undefined };
++      const data = await api(endpoint, { method: 'POST', body });
++      setToken(data.token);
++      await refreshUser();
++      navigate('/app/dashboard');
++    } catch (err) {
++      setError(err.message);
++    } finally {
++      setBusy(false);
++    }
++  };
++
++  return (
++    <div className="min-h-screen flex items-center justify-center px-5 py-10 bg-cream">
++      <div className="w-full max-w-md bg-white rounded-3xl p-6 sm:p-8 border border-[#EAE3D5] shadow-sm">
++        <h1 className="font-display text-2xl font-bold text-tealbrand-700 text-center">QalaMu</h1>
++        <h2 className="font-display text-lg font-bold text-navy mt-4">
++          {mode === 'login' ? 'Ahlan Wasahlan!' : 'Bikin Akun Baru'}
++        </h2>
++
++        <div className="grid grid-cols-2 p-1 rounded-xl bg-cream border border-[#E6DFD1] mt-4">
++          {['user', 'admin'].map((r) => (
++            <button key={r} type="button" onClick={() => setRole(r)}
++              className={`py-2 text-xs rounded-lg transition ${role === r ? 'bg-tealbrand-500 text-white font-semibold' : 'text-slate-600'}`}>
++              {r === 'user' ? 'Pengguna' : 'Admin'}
++            </button>
++          ))}
++        </div>
++
++        <form onSubmit={submit} className="mt-4 space-y-3.5">
++          {mode === 'register' && (
++            <input value={name} onChange={(e) => setName(e.target.value)} required placeholder="Nama Lengkap"
++              className="w-full h-11 px-4 rounded-xl border border-[#DFD8C8] text-sm" />
++          )}
++          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="Email"
++            className="w-full h-11 px-4 rounded-xl border border-[#DFD8C8] text-sm" />
++          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required placeholder="Kata Sandi"
++            className="w-full h-11 px-4 rounded-xl border border-[#DFD8C8] text-sm" />
++          {mode === 'register' && role === 'admin' && (
++            <input type="password" value={adminCode} onChange={(e) => setAdminCode(e.target.value)} placeholder="Kode Admin"
++              className="w-full h-11 px-4 rounded-xl border border-[#DFD8C8] text-sm" />
++          )}
++          {error && <p className="text-xs text-red-600 font-medium">{error}</p>}
++          <button disabled={busy} type="submit" className="w-full h-11 rounded-xl bg-navy text-white text-sm font-semibold disabled:opacity-60">
++            {busy ? 'Memproses...' : mode === 'login' ? 'Masuk' : 'Daftar'}
++          </button>
++        </form>
++
++        <button type="button" onClick={() => setMode(mode === 'login' ? 'register' : 'login')}
++          className="w-full mt-4 text-center text-xs font-semibold text-tealbrand-600 hover:underline">
++          {mode === 'login' ? 'Belum punya akun? Daftar' : 'Sudah punya akun? Masuk'}
++        </button>
++      </div>
++    </div>
++  );
++}
+diff --git a/client/src/pages/Profil.jsx b/client/src/pages/Profil.jsx
+new file mode 100644
+index 0000000..af84854
+--- /dev/null
++++ b/client/src/pages/Profil.jsx
+@@ -0,0 +1,32 @@
++import { useEffect, useState } from 'react';
++import { useNavigate } from 'react-router-dom';
++import { api } from '../api/client';
++import { useAuth } from '../context/AuthContext';
++
++export default function Profil() {
++  const { user, logout } = useAuth();
++  const [report, setReport] = useState(null);
++  const navigate = useNavigate();
++
++  useEffect(() => {
++    api('/api/report').then(setReport).catch(() => {});
++  }, []);
++
++  return (
++    <div className="space-y-4">
++      <h1 className="font-display text-xl font-bold text-navy">Profil &amp; Laporan</h1>
++      <div className="bg-white rounded-3xl p-5 border border-[#EAE3D5]">
++        <p className="font-display font-bold text-navy">{user?.name}</p>
++        <p className="text-xs text-slate-500">{user?.email} · {user?.role}</p>
++      </div>
++      <div className="rounded-3xl bg-navy text-white p-5">
++        <p className="text-xs text-slate-300">Skor Rata-rata</p>
++        <p className="font-display text-3xl font-bold text-amberbrand-400 mt-1">{report?.average_score ?? '–'}</p>
++      </div>
++      <button type="button" onClick={() => { logout(); navigate('/login'); }}
++        className="w-full h-11 rounded-xl bg-red-50 text-red-700 border border-red-200 text-sm font-semibold">
++        Keluar
++      </button>
++    </div>
++  );
++}
+diff --git a/client/src/pages/Riwayat.jsx b/client/src/pages/Riwayat.jsx
+new file mode 100644
+index 0000000..dd18e18
+--- /dev/null
++++ b/client/src/pages/Riwayat.jsx
+@@ -0,0 +1,25 @@
++import { useEffect, useState } from 'react';
++import { api } from '../api/client';
++
++export default function Riwayat() {
++  const [items, setItems] = useState([]);
++
++  useEffect(() => {
++    api('/api/corrections').then(setItems).catch(() => {});
++  }, []);
++
++  return (
++    <div className="space-y-3">
++      <h1 className="font-display text-xl font-bold text-navy mb-2">Riwayat Koreksi</h1>
++      {items.length ? items.map((r) => (
++        <div key={r.id} className="bg-white rounded-2xl p-4 border border-[#EAE3D5] flex items-center justify-between gap-3">
++          <div className="min-w-0">
++            <p className="font-arabic text-lg text-navy truncate" dir="rtl">{r.corrected_text}</p>
++            <p className="text-[11px] text-slate-400 mt-1">{r.created_at}</p>
++          </div>
++          <span className="px-2.5 py-1 rounded-full bg-tealbrand-50 text-tealbrand-700 text-xs font-bold shrink-0">Skor {r.score}</span>
++        </div>
++      )) : <p className="text-sm text-slate-400 text-center py-10">Belum ada riwayat koreksi.</p>}
++    </div>
++  );
++}
+diff --git a/client/vite.config.js b/client/vite.config.js
+new file mode 100644
+index 0000000..91d1cdb
+--- /dev/null
++++ b/client/vite.config.js
+@@ -0,0 +1,13 @@
++import { defineConfig } from 'vite';
++import react from '@vitejs/plugin-react';
++import tailwindcss from '@tailwindcss/vite';
++
++export default defineConfig({
++  plugins: [react(), tailwindcss()],
++  server: {
++    port: 5173,
++    proxy: {
++      '/api': 'http://localhost:3000',
++    },
++  },
++});
+diff --git a/src/server.js b/src/server.js
+index 072de3d..82340c0 100644
+--- a/src/server.js
++++ b/src/server.js
+@@ -2,6 +2,7 @@ require('dotenv').config();
+ const express = require('express');
+ const cors = require('cors');
+ const path = require('path');
++const fs = require('fs');
+ 
+ if (!process.env.JWT_SECRET) {
+   console.error('JWT_SECRET belum diisi. Salin .env.example menjadi .env');
+@@ -18,7 +19,8 @@ if (process.env.TRUST_PROXY) {
+ }
+ app.use(cors());
+ app.use(express.json());
+-app.use(express.static(path.join(__dirname, '..', 'public')));
++const clientDist = path.join(__dirname, '..', 'client', 'dist');
++app.use(express.static(fs.existsSync(clientDist) ? clientDist : path.join(__dirname, '..', 'public')));
+ 
+ app.use('/api/auth', require('./routes/auth'));
+ app.use('/api', require('./routes/profile'));
+@@ -27,6 +29,13 @@ app.use('/api/corrections', require('./routes/corrections'));
+ app.use('/api/report', require('./routes/report'));
+ app.use('/api/videos', require('./routes/videos'));
+ 
++app.get('*', (req, res, next) => {
++  if (req.path.startsWith('/api')) return next();
++  const idx = path.join(clientDist, 'index.html');
++  if (fs.existsSync(idx)) return res.sendFile(idx);
++  next();
++});
++
+ // Alamat /api yang tidak ada menjawab 404
+ app.use('/api', (req, res) => res.status(404).json({ message: 'Endpoint tidak ditemukan' }));
+ 

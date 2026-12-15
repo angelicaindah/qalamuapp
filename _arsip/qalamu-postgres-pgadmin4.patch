@@ -1,0 +1,932 @@
+diff --git a/.env.example b/.env.example
+index e6af257..656ca43 100644
+--- a/.env.example
++++ b/.env.example
+@@ -17,3 +17,6 @@ GEMINI_MODEL=gemini-2.5-flash
+ # Lokasi penyimpanan foto dan database. Isi dengan alamat disk permanen di hosting (folder induknya harus sudah ada).
+ # UPLOAD_DIR=/data/uploads
+ # QALAMU_DB_PATH=/data/qalamu.db
++
++# PostgreSQL (untuk koneksi dengan pgAdmin 4)
++DATABASE_URL=postgresql://postgres:postgres@localhost:5432/qalamu
+diff --git a/package.json b/package.json
+index 25d8512..2f58142 100644
+--- a/package.json
++++ b/package.json
+@@ -17,9 +17,10 @@
+     "express": "^4.19.2",
+     "express-rate-limit": "^7.4.0",
+     "jsonwebtoken": "^9.0.2",
+-    "multer": "^1.4.5-lts.1"
++    "multer": "^1.4.5-lts.1",
++    "pg": "^8.13.1"
+   },
+   "engines": {
+     "node": ">=22.13"
+   }
+-}
++}
+\ No newline at end of file
+diff --git a/schema.sql b/schema.sql
+new file mode 100644
+index 0000000..549628c
+--- /dev/null
++++ b/schema.sql
+@@ -0,0 +1,42 @@
++CREATE TABLE IF NOT EXISTS users (
++  id SERIAL PRIMARY KEY,
++  name TEXT NOT NULL,
++  email TEXT NOT NULL UNIQUE,
++  password_hash TEXT NOT NULL,
++  username TEXT UNIQUE,
++  gender TEXT CHECK (gender IN ('laki-laki', 'perempuan')),
++  role TEXT NOT NULL DEFAULT 'user',
++  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
++);
++
++CREATE TABLE IF NOT EXISTS corrections (
++  id SERIAL PRIMARY KEY,
++  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
++  image_path TEXT NOT NULL,
++  recognized_text TEXT,
++  corrected_text TEXT,
++  feedback TEXT,
++  score INTEGER,
++  total_words INTEGER,
++  correct_words INTEGER,
++  mistakes TEXT,
++  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
++);
++
++CREATE TABLE IF NOT EXISTS reminders (
++  id SERIAL PRIMARY KEY,
++  arabic TEXT NOT NULL,
++  latin TEXT NOT NULL,
++  translation TEXT NOT NULL,
++  source TEXT
++);
++
++CREATE TABLE IF NOT EXISTS videos (
++  id SERIAL PRIMARY KEY,
++  title TEXT NOT NULL,
++  file_path TEXT,
++  link_url TEXT,
++  mime TEXT,
++  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
++  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
++);
+diff --git a/src/db.js b/src/db.js
+index a821055..f2df2bc 100644
+--- a/src/db.js
++++ b/src/db.js
+@@ -1,126 +1,35 @@
+-const { DatabaseSync } = require('node:sqlite');
++const { Pool } = require('pg');
+ const fs = require('fs');
+ const path = require('path');
+ 
+-const dir = path.join(__dirname, '..', 'data');
+-fs.mkdirSync(dir, { recursive: true });
++const pool = new Pool({
++  connectionString: process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/qalamu',
++});
+ 
+-const db = new DatabaseSync(process.env.QALAMU_DB_PATH || path.join(dir, 'qalamu.db'));
+-db.exec('PRAGMA journal_mode = WAL;');
+-db.exec('PRAGMA foreign_keys = ON;');
++const query = (text, params = []) => pool.query(text, params);
++const get = async (text, params = []) => (await pool.query(text, params)).rows[0] || null;
++const all = async (text, params = []) => (await pool.query(text, params)).rows;
+ 
+-db.exec(`
+-CREATE TABLE IF NOT EXISTS users (
+-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+-  name TEXT NOT NULL,
+-  email TEXT NOT NULL UNIQUE,
+-  password_hash TEXT NOT NULL,
+-  username TEXT UNIQUE,
+-  gender TEXT CHECK (gender IN ('laki-laki','perempuan')),
+-  created_at TEXT DEFAULT CURRENT_TIMESTAMP
+-);
+-
+-CREATE TABLE IF NOT EXISTS corrections (
+-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+-  image_path TEXT NOT NULL,
+-  recognized_text TEXT,
+-  corrected_text TEXT,
+-  feedback TEXT,
+-  score INTEGER,
+-  total_words INTEGER,
+-  correct_words INTEGER,
+-  mistakes TEXT,
+-  created_at TEXT DEFAULT CURRENT_TIMESTAMP
+-);
+-
+-CREATE TABLE IF NOT EXISTS reminders (
+-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+-  arabic TEXT NOT NULL,
+-  latin TEXT NOT NULL,
+-  translation TEXT NOT NULL,
+-  source TEXT
+-);
+-
+-CREATE TABLE IF NOT EXISTS videos (
+-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+-  title TEXT NOT NULL,
+-  file_path TEXT,
+-  link_url TEXT,
+-  mime TEXT,
+-  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+-  created_at TEXT DEFAULT CURRENT_TIMESTAMP
+-);
+-`);
+-
+-// Migrasi: database lama belum punya kolom role. Semua akun lama otomatis menjadi 'user'.
+-const userCols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+-if (!userCols.includes('role')) db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'");
+-
+-// Migrasi: database lama belum punya kolom rincian hasil koreksi. Data lama tidak disentuh.
+-const correctionCols = db.prepare('PRAGMA table_info(corrections)').all().map((c) => c.name);
+-for (const [name, type] of [['total_words', 'INTEGER'], ['correct_words', 'INTEGER'], ['mistakes', 'TEXT']]) {
+-  if (!correctionCols.includes(name)) db.exec(`ALTER TABLE corrections ADD COLUMN ${name} ${type}`);
+-}
+-
+-// Seed pengingat harian. Setiap ayat ditambahkan bila belum ada (dicek lewat kolom source),
+-// jadi database lama otomatis mendapat ayat baru tanpa duplikat.
+ const seedReminders = [
+-  [
+-    'لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا',
+-    "La yukallifullahu nafsan illa wus'aha.",
+-    'Allah tidak membebani seseorang melainkan sesuai dengan kesanggupannya.',
+-    'QS. Al-Baqarah: 286',
+-  ],
+-  [
+-    'فَإِنَّ مَعَ الْعُسْرِ يُسْرًا إِنَّ مَعَ الْعُسْرِ يُسْرًا',
+-    "Fa inna ma'al 'usri yusra. Inna ma'al 'usri yusra.",
+-    'Maka sesungguhnya beserta kesulitan ada kemudahan. Sesungguhnya beserta kesulitan ada kemudahan.',
+-    'QS. Al-Insyirah: 5-6',
+-  ],
+-  [
+-    'وَقُل رَّبِّ زِدْنِي عِلْمًا',
+-    "Wa qur rabbi zidni 'ilma.",
+-    'Dan katakanlah, "Ya Tuhanku, tambahkanlah ilmu kepadaku."',
+-    'QS. Thaha: 114',
+-  ],
+-  [
+-    'أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ',
+-    "Ala bidzikrillahi tathma'innul qulub.",
+-    'Ingatlah, hanya dengan mengingat Allah hati menjadi tenteram.',
+-    "QS. Ar-Ra'd: 28",
+-  ],
+-  [
+-    'إِنَّ اللَّهَ مَعَ الصَّابِرِينَ',
+-    "Innallaha ma'ash-shabirin.",
+-    'Sesungguhnya Allah bersama orang-orang yang sabar.',
+-    'QS. Al-Baqarah: 153',
+-  ],
+-  [
+-    'اقْرَأْ بِاسْمِ رَبِّكَ الَّذِي خَلَقَ',
+-    "Iqra' bismi rabbikalladzi khalaq.",
+-    'Bacalah dengan (menyebut) nama Tuhanmu yang menciptakan.',
+-    "QS. Al-'Alaq: 1",
+-  ],
+-  [
+-    'يَرْفَعِ اللَّهُ الَّذِينَ آمَنُوا مِنكُمْ وَالَّذِينَ أُوتُوا الْعِلْمَ دَرَجَاتٍ',
+-    "Yarfa'illahulladzina amanu minkum wal-ladzina utul 'ilma darajat.",
+-    'Allah akan mengangkat orang-orang yang beriman di antara kamu dan orang-orang yang diberi ilmu beberapa derajat.',
+-    'QS. Al-Mujadilah: 11',
+-  ],
+-  [
+-    'فَاذْكُرُونِي أَذْكُرْكُمْ',
+-    'Fadzkuruni adzkurkum.',
+-    "Maka ingatlah kepada-Ku, niscaya Aku ingat (pula) kepadamu.",
+-    'QS. Al-Baqarah: 152',
+-  ],
++  ['لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا', "La yukallifullahu nafsan illa wus'aha.", 'Allah tidak membebani seseorang melainkan sesuai dengan kesanggupannya.', 'QS. Al-Baqarah: 286'],
++  ['فَإِنَّ مَعَ الْعُسْرِ يُسْرًا إِنَّ مَعَ الْعُسْرِ يُسْرًا', "Fa inna ma'al 'usri yusra. Inna ma'al 'usri yusra.", 'Maka sesungguhnya beserta kesulitan ada kemudahan. Sesungguhnya beserta kesulitan ada kemudahan.', 'QS. Al-Insyirah: 5-6'],
++  ['وَقُل رَّبِّ زِدْنِي عِلْمًا', "Wa qur rabbi zidni 'ilma.", 'Dan katakanlah, "Ya Tuhanku, tambahkanlah ilmu kepadaku."', 'QS. Thaha: 114'],
++  ['أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ', "Ala bidzikrillahi tathma'innul qulub.", 'Ingatlah, hanya dengan mengingat Allah hati menjadi tenteram.', "QS. Ar-Ra'd: 28"],
++  ['إِنَّ اللَّهَ مَعَ الصَّابِرِينَ', "Innallaha ma'ash-shabirin.", 'Sesungguhnya Allah bersama orang-orang yang sabar.', 'QS. Al-Baqarah: 153'],
++  ['اقْرَأْ بِاسْمِ رَبِّكَ الَّذِي خَلَقَ', "Iqra' bismi rabbikalladzi khalaq.", 'Bacalah dengan (menyebut) nama Tuhanmu yang menciptakan.', "QS. Al-'Alaq: 1"],
++  ['يَرْفَعِ اللَّهُ الَّذِينَ آمَنُوا مِنكُمْ وَالَّذِينَ أُوتُوا الْعِلْمَ دَرَجَاتٍ', "Yarfa'illahulladzina amanu minkum wal-ladzina utul 'ilma darajat.", 'Allah akan mengangkat orang-orang yang beriman di antara kamu dan orang-orang yang diberi ilmu beberapa derajat.', 'QS. Al-Mujadilah: 11'],
++  ['فَاذْكُرُونِي أَذْكُرْكُمْ', 'Fadzkuruni adzkurkum.', 'Maka ingatlah kepada-Ku, niscaya Aku ingat (pula) kepadamu.', 'QS. Al-Baqarah: 152'],
+ ];
+-const hasReminder = db.prepare('SELECT 1 FROM reminders WHERE source = ?');
+-const addReminder = db.prepare(
+-  'INSERT INTO reminders (arabic, latin, translation, source) VALUES (?,?,?,?)'
+-);
+-for (const r of seedReminders) {
+-  if (!hasReminder.get(r[3])) addReminder.run(...r);
++
++async function initDb() {
++  const schema = fs.readFileSync(path.join(__dirname, '..', 'schema.sql'), 'utf8');
++  await pool.query(schema);
++  for (const r of seedReminders) {
++    const exists = await get('SELECT 1 FROM reminders WHERE source = $1', [r[3]]);
++    if (!exists) {
++      await query('INSERT INTO reminders (arabic, latin, translation, source) VALUES ($1,$2,$3,$4)', r);
++    }
++  }
+ }
+ 
+-module.exports = db;
+\ No newline at end of file
++module.exports = { pool, query, get, all, initDb };
+diff --git a/src/routes/auth.js b/src/routes/auth.js
+index 6302845..c5b09c2 100644
+--- a/src/routes/auth.js
++++ b/src/routes/auth.js
+@@ -5,7 +5,6 @@ const { rateLimit } = require('express-rate-limit');
+ const db = require('../db');
+ 
+ const router = express.Router();
+-// Batasi percobaan login yang gagal: 10 kali per 15 menit per alamat IP
+ const loginLimiter = rateLimit({
+   windowMs: 15 * 60 * 1000,
+   limit: 10,
+@@ -16,84 +15,88 @@ const loginLimiter = rateLimit({
+     res.status(429).json({ message: 'Terlalu banyak percobaan login. Coba lagi dalam 15 menit.' }),
+ });
+ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+-// Akun admin hanya bisa dibuat bila server punya ADMIN_CODE dan kode itu diisi dengan benar saat daftar
+ const ROLES = ['user', 'admin'];
+ const sign = (user) =>
+   jwt.sign({ id: user.id, email: user.email }, process.env.JWT_SECRET, { expiresIn: '7d' });
+ 
+-// Layar "Create Acc" 1: Nama, Email, Kata Sandi -> Daftar
+-router.post('/register', (req, res) => {
+-  const { name: rawName, email: rawEmail, password, role: rawRole, admin_code } = req.body;
+-  if (typeof rawName !== 'string' || typeof rawEmail !== 'string' || typeof password !== 'string')
+-    return res.status(400).json({ message: 'Nama, email, dan kata sandi wajib diisi' });
+-  const name = rawName.trim();
+-  const email = rawEmail.trim();
+-  if (!name || !email || !password)
+-    return res.status(400).json({ message: 'Nama, email, dan kata sandi wajib diisi' });
+-  if (!EMAIL_RE.test(email))
+-    return res.status(400).json({ message: 'Format email tidak valid' });
+-  if (password.length < 8 || !/[A-Z]/.test(password) || !/[0-9]/.test(password))
+-    return res.status(400).json({
+-      message: 'Kata sandi minimal 8 karakter, mengandung 1 huruf besar dan 1 angka',
+-    });
++router.post('/register', async (req, res, next) => {
++  try {
++    const { name: rawName, email: rawEmail, password, role: rawRole, admin_code } = req.body;
++    if (typeof rawName !== 'string' || typeof rawEmail !== 'string' || typeof password !== 'string')
++      return res.status(400).json({ message: 'Nama, email, dan kata sandi wajib diisi' });
++    const name = rawName.trim();
++    const email = rawEmail.trim();
++    if (!name || !email || !password)
++      return res.status(400).json({ message: 'Nama, email, dan kata sandi wajib diisi' });
++    if (!EMAIL_RE.test(email))
++      return res.status(400).json({ message: 'Format email tidak valid' });
++    if (password.length < 8 || !/[A-Z]/.test(password) || !/[0-9]/.test(password))
++      return res.status(400).json({
++        message: 'Kata sandi minimal 8 karakter, mengandung 1 huruf besar dan 1 angka',
++      });
+ 
+-  const role = rawRole === undefined || rawRole === '' ? 'user' : rawRole;
+-  if (!ROLES.includes(role)) return res.status(400).json({ message: "Peran harus 'user' atau 'admin'" });
+-  if (role === 'admin') {
+-    if (!process.env.ADMIN_CODE)
+-      return res.status(403).json({ message: 'Pendaftaran admin belum diaktifkan di server' });
+-    if (typeof admin_code !== 'string' || admin_code !== process.env.ADMIN_CODE)
+-      return res.status(403).json({ message: 'Kode admin salah' });
+-  }
++    const role = rawRole === undefined || rawRole === '' ? 'user' : rawRole;
++    if (!ROLES.includes(role)) return res.status(400).json({ message: "Peran harus 'user' atau 'admin'" });
++    if (role === 'admin') {
++      if (!process.env.ADMIN_CODE)
++        return res.status(403).json({ message: 'Pendaftaran admin belum diaktifkan di server' });
++      if (typeof admin_code !== 'string' || admin_code !== process.env.ADMIN_CODE)
++        return res.status(403).json({ message: 'Kode admin salah' });
++    }
+ 
+-  const exists = db.prepare('SELECT id FROM users WHERE email = ?').get(email.toLowerCase());
+-  if (exists) return res.status(409).json({ message: 'Email sudah terdaftar' });
++    const exists = await db.get('SELECT id FROM users WHERE email = $1', [email.toLowerCase()]);
++    if (exists) return res.status(409).json({ message: 'Email sudah terdaftar' });
+ 
+-  const hash = bcrypt.hashSync(password, 10);
+-  const info = db
+-    .prepare('INSERT INTO users (name, email, password_hash, role) VALUES (?,?,?,?)')
+-    .run(name, email.toLowerCase(), hash, role);
+-  const user = { id: Number(info.lastInsertRowid), email: email.toLowerCase() };
++    const hash = bcrypt.hashSync(password, 10);
++    const created = await db.get(
++      'INSERT INTO users (name, email, password_hash, role) VALUES ($1,$2,$3,$4) RETURNING id',
++      [name, email.toLowerCase(), hash, role]
++    );
++    const user = { id: created.id, email: email.toLowerCase() };
+ 
+-  res.status(201).json({
+-    message: 'Akun dibuat. Lanjutkan melengkapi profil.',
+-    token: sign(user),
+-    user: { id: user.id, name, email: user.email, role },
+-  });
++    res.status(201).json({
++      message: 'Akun dibuat. Lanjutkan melengkapi profil.',
++      token: sign(user),
++      user: { id: user.id, name, email: user.email, role },
++    });
++  } catch (err) {
++    next(err);
++  }
+ });
+ 
+-// Layar "Login": Email, Kata Sandi -> Masuk
+-router.post('/login', loginLimiter, (req, res) => {
+-  const { email, password, role: wantedRole } = req.body;
+-  if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password)
+-    return res.status(400).json({ message: 'Email dan kata sandi wajib diisi' });
++router.post('/login', loginLimiter, async (req, res, next) => {
++  try {
++    const { email, password, role: wantedRole } = req.body;
++    if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password)
++      return res.status(400).json({ message: 'Email dan kata sandi wajib diisi' });
+ 
+-  const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email.trim().toLowerCase());
+-  if (!user || !bcrypt.compareSync(password, user.password_hash))
+-    return res.status(401).json({ message: 'Email atau kata sandi salah' });
++    const user = await db.get('SELECT * FROM users WHERE email = $1', [email.trim().toLowerCase()]);
++    if (!user || !bcrypt.compareSync(password, user.password_hash))
++      return res.status(401).json({ message: 'Email atau kata sandi salah' });
+ 
+-  // Pilihan "Masuk Sebagai" di layar Login harus cocok dengan peran akun
+-  if (wantedRole !== undefined && wantedRole !== user.role)
+-    return res.status(403).json({
+-      message:
+-        user.role === 'admin'
+-          ? 'Akun ini terdaftar sebagai Admin. Pilih "Admin" pada Masuk Sebagai.'
+-          : 'Akun ini bukan Admin. Pilih "Pengguna" pada Masuk Sebagai.',
+-    });
++    if (wantedRole !== undefined && wantedRole !== user.role)
++      return res.status(403).json({
++        message:
++          user.role === 'admin'
++            ? 'Akun ini terdaftar sebagai Admin. Pilih "Admin" pada Masuk Sebagai.'
++            : 'Akun ini bukan Admin. Pilih "Pengguna" pada Masuk Sebagai.',
++      });
+ 
+-  res.json({
+-    token: sign(user),
+-    user: {
+-      id: user.id,
+-      name: user.name,
+-      email: user.email,
+-      username: user.username,
+-      gender: user.gender,
+-      role: user.role,
+-      // admin tidak perlu melengkapi profil pengguna
+-      profile_complete: user.role === 'admin' || !!(user.username && user.gender),
+-    },
+-  });
++    res.json({
++      token: sign(user),
++      user: {
++        id: user.id,
++        name: user.name,
++        email: user.email,
++        username: user.username,
++        gender: user.gender,
++        role: user.role,
++        profile_complete: user.role === 'admin' || !!(user.username && user.gender),
++      },
++    });
++  } catch (err) {
++    next(err);
++  }
+ });
+ 
+-module.exports = router;
+\ No newline at end of file
++module.exports = router;
+diff --git a/src/routes/corrections.js b/src/routes/corrections.js
+index f91df33..ccb81cd 100644
+--- a/src/routes/corrections.js
++++ b/src/routes/corrections.js
+@@ -11,7 +11,6 @@ const { analyzeHandwriting } = require('../services/correction');
+ const router = express.Router();
+ router.use(auth);
+ 
+-// Baris database -> respons API (kolom mistakes disimpan sebagai JSON; data lama dianggap kosong)
+ function present(r) {
+   let mistakes = [];
+   try {
+@@ -22,13 +21,11 @@ function present(r) {
+   return { ...r, mistakes, image_url: `/api/corrections/${r.id}/image` };
+ }
+ 
+-// Lokasi foto bisa diatur lewat UPLOAD_DIR (mis. disk permanen di hosting); bila kosong memakai folder uploads/
+ const uploadDir = process.env.UPLOAD_DIR
+   ? path.resolve(process.env.UPLOAD_DIR)
+   : path.join(__dirname, '..', '..', 'uploads');
+ fs.mkdirSync(uploadDir, { recursive: true });
+ 
+-// Batasi permintaan koreksi per pengguna (setiap panggilan memakan biaya API AI)
+ const correctionLimiter = rateLimit({
+   windowMs: 15 * 60 * 1000,
+   limit: 20,
+@@ -48,7 +45,6 @@ const upload = multer({
+       : cb(Object.assign(new Error('Hanya JPG, PNG, atau WEBP'), { expose: true })),
+ });
+ 
+-// Layar "Koreksi": kirim foto tulisan (kamera / galeri) -> field form "image"
+ router.post('/', correctionLimiter, upload.single('image'), async (req, res) => {
+   if (!req.file) return res.status(400).json({ message: 'Foto tulisan wajib diunggah (field: image)' });
+ 
+@@ -59,67 +55,83 @@ router.post('/', correctionLimiter, upload.single('image'), async (req, res) =>
+     const filename = `${crypto.randomUUID()}.${ext}`;
+     fs.writeFileSync(path.join(uploadDir, filename), req.file.buffer);
+ 
+-    const info = db
+-      .prepare(
+-        `INSERT INTO corrections
+-           (user_id, image_path, recognized_text, corrected_text, feedback, score, total_words, correct_words, mistakes)
+-         VALUES (?,?,?,?,?,?,?,?,?)`
+-      )
+-      .run(
++    const created = await db.get(
++      `INSERT INTO corrections
++         (user_id, image_path, recognized_text, corrected_text, feedback, score, total_words, correct_words, mistakes)
++       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
++      [
+         req.user.id, filename, result.recognized_text, result.corrected_text, result.feedback, result.score,
+-        result.total_words, result.correct_words, JSON.stringify(result.mistakes)
+-      );
++        result.total_words, result.correct_words, JSON.stringify(result.mistakes),
++      ]
++    );
+ 
+-    res.status(201).json({ id: Number(info.lastInsertRowid), image_url: `/api/corrections/${info.lastInsertRowid}/image`, ...result });
++    res.status(201).json({ id: created.id, image_url: `/api/corrections/${created.id}/image`, ...result });
+   } catch (err) {
+     console.error(err);
+     res.status(500).json({ message: 'Gagal memproses koreksi tulisan' });
+   }
+ });
+ 
+-// Tab Riwayat
+-router.get('/', (req, res) => {
+-  const rows = db
+-    .prepare(
+-      `SELECT id, image_path, recognized_text, corrected_text, feedback, score,
+-              total_words, correct_words, mistakes, created_at
+-       FROM corrections WHERE user_id = ? ORDER BY id DESC`
+-    )
+-    .all(req.user.id)
+-    .map(present);
+-  res.json(rows);
++router.get('/', async (req, res, next) => {
++  try {
++    const rows = (
++      await db.all(
++        `SELECT id, image_path, recognized_text, corrected_text, feedback, score,
++                total_words, correct_words, mistakes, created_at
++         FROM corrections WHERE user_id = $1 ORDER BY id DESC`,
++        [req.user.id]
++      )
++    ).map(present);
++    res.json(rows);
++  } catch (err) {
++    next(err);
++  }
+ });
+ 
+-// Foto hanya bisa dibuka oleh pemiliknya (butuh token)
+-router.get('/:id/image', (req, res) => {
+-  const r = db
+-    .prepare('SELECT image_path FROM corrections WHERE id = ? AND user_id = ?')
+-    .get(req.params.id, req.user.id);
+-  if (!r) return res.status(404).json({ message: 'Data tidak ditemukan' });
+-  const file = path.join(uploadDir, path.basename(r.image_path));
+-  if (!fs.existsSync(file)) return res.status(404).json({ message: 'Foto tidak ditemukan' });
+-  res.sendFile(file, { headers: { 'Cache-Control': 'private, max-age=0' } });
++router.get('/:id/image', async (req, res, next) => {
++  try {
++    const r = await db.get(
++      'SELECT image_path FROM corrections WHERE id = $1 AND user_id = $2',
++      [req.params.id, req.user.id]
++    );
++    if (!r) return res.status(404).json({ message: 'Data tidak ditemukan' });
++    const file = path.join(uploadDir, path.basename(r.image_path));
++    if (!fs.existsSync(file)) return res.status(404).json({ message: 'Foto tidak ditemukan' });
++    res.sendFile(file, { headers: { 'Cache-Control': 'private, max-age=0' } });
++  } catch (err) {
++    next(err);
++  }
+ });
+ 
+-router.get('/:id', (req, res) => {
+-  const r = db
+-    .prepare('SELECT * FROM corrections WHERE id = ? AND user_id = ?')
+-    .get(req.params.id, req.user.id);
+-  if (!r) return res.status(404).json({ message: 'Data tidak ditemukan' });
+-  res.json(present(r));
++router.get('/:id', async (req, res, next) => {
++  try {
++    const r = await db.get(
++      'SELECT * FROM corrections WHERE id = $1 AND user_id = $2',
++      [req.params.id, req.user.id]
++    );
++    if (!r) return res.status(404).json({ message: 'Data tidak ditemukan' });
++    res.json(present(r));
++  } catch (err) {
++    next(err);
++  }
+ });
+ 
+-router.delete('/:id', (req, res) => {
+-  const row = db
+-    .prepare('SELECT image_path FROM corrections WHERE id = ? AND user_id = ?')
+-    .get(req.params.id, req.user.id);
+-  const info = db
+-    .prepare('DELETE FROM corrections WHERE id = ? AND user_id = ?')
+-    .run(req.params.id, req.user.id);
+-  if (!row || !info.changes) return res.status(404).json({ message: 'Data tidak ditemukan' });
+-  // Hapus file fotonya setelah baris database berhasil dihapus
+-  fs.unlink(path.join(uploadDir, path.basename(row.image_path)), () => {});
+-  res.json({ message: 'Riwayat dihapus' });
++router.delete('/:id', async (req, res, next) => {
++  try {
++    const row = await db.get(
++      'SELECT image_path FROM corrections WHERE id = $1 AND user_id = $2',
++      [req.params.id, req.user.id]
++    );
++    const del = await db.query(
++      'DELETE FROM corrections WHERE id = $1 AND user_id = $2',
++      [req.params.id, req.user.id]
++    );
++    if (!row || !del.rowCount) return res.status(404).json({ message: 'Data tidak ditemukan' });
++    fs.unlink(path.join(uploadDir, path.basename(row.image_path)), () => {});
++    res.json({ message: 'Riwayat dihapus' });
++  } catch (err) {
++    next(err);
++  }
+ });
+ 
+ module.exports = router;
+diff --git a/src/routes/profile.js b/src/routes/profile.js
+index 1adea77..748e17d 100644
+--- a/src/routes/profile.js
++++ b/src/routes/profile.js
+@@ -5,37 +5,45 @@ const auth = require('../middleware/auth');
+ const router = express.Router();
+ const USERNAME_RE = /^[A-Za-z0-9._]+$/;
+ 
+-// Dipakai Dashboard ("Assalamu'alaikum <nama>") & tab Profil
+-router.get('/me', auth, (req, res) => {
+-  const u = db
+-    .prepare('SELECT id, name, email, username, gender, role, created_at FROM users WHERE id = ?')
+-    .get(req.user.id);
+-  if (!u) return res.status(404).json({ message: 'User tidak ditemukan' });
+-  res.json(u);
++router.get('/me', auth, async (req, res, next) => {
++  try {
++    const u = await db.get(
++      'SELECT id, name, email, username, gender, role, created_at FROM users WHERE id = $1',
++      [req.user.id]
++    );
++    if (!u) return res.status(404).json({ message: 'User tidak ditemukan' });
++    res.json(u);
++  } catch (err) {
++    next(err);
++  }
+ });
+ 
+-// Layar "Create Acc" 2: Nama Pengguna, Jenis Kelamin -> Selanjutnya
+-router.put('/profile', auth, (req, res) => {
+-  const { username: rawUsername, gender } = req.body;
+-  if (typeof rawUsername !== 'string' || typeof gender !== 'string' || !rawUsername.trim() || !gender)
+-    return res.status(400).json({ message: 'Nama pengguna dan jenis kelamin wajib diisi' });
+-  const username = rawUsername.trim();
+-  if (!USERNAME_RE.test(username))
+-    return res.status(400).json({
+-      message: 'Nama pengguna hanya boleh berisi huruf, angka, titik, dan garis bawah',
+-    });
+-  if (!['laki-laki', 'perempuan'].includes(gender))
+-    return res.status(400).json({ message: "Jenis kelamin harus 'laki-laki' atau 'perempuan'" });
++router.put('/profile', auth, async (req, res, next) => {
++  try {
++    const { username: rawUsername, gender } = req.body;
++    if (typeof rawUsername !== 'string' || typeof gender !== 'string' || !rawUsername.trim() || !gender)
++      return res.status(400).json({ message: 'Nama pengguna dan jenis kelamin wajib diisi' });
++    const username = rawUsername.trim();
++    if (!USERNAME_RE.test(username))
++      return res.status(400).json({
++        message: 'Nama pengguna hanya boleh berisi huruf, angka, titik, dan garis bawah',
++      });
++    if (!['laki-laki', 'perempuan'].includes(gender))
++      return res.status(400).json({ message: "Jenis kelamin harus 'laki-laki' atau 'perempuan'" });
+ 
+-  const taken = db
+-    .prepare('SELECT id FROM users WHERE LOWER(username) = LOWER(?) AND id != ?')
+-    .get(username, req.user.id);
+-  if (taken) return res.status(409).json({ message: 'Nama pengguna sudah dipakai' });
++    const taken = await db.get(
++      'SELECT id FROM users WHERE LOWER(username) = LOWER($1) AND id != $2',
++      [username, req.user.id]
++    );
++    if (taken) return res.status(409).json({ message: 'Nama pengguna sudah dipakai' });
+ 
+-  db.prepare('UPDATE users SET username = ?, gender = ? WHERE id = ?').run(
+-    username, gender, req.user.id
+-  );
+-  res.json({ message: 'Profil diperbarui', username, gender });
++    await db.query('UPDATE users SET username = $1, gender = $2 WHERE id = $3', [
++      username, gender, req.user.id,
++    ]);
++    res.json({ message: 'Profil diperbarui', username, gender });
++  } catch (err) {
++    next(err);
++  }
+ });
+ 
+-module.exports = router;
+\ No newline at end of file
++module.exports = router;
+diff --git a/src/routes/reminder.js b/src/routes/reminder.js
+index e278ebd..7e860bc 100644
+--- a/src/routes/reminder.js
++++ b/src/routes/reminder.js
+@@ -4,15 +4,17 @@ const auth = require('../middleware/auth');
+ 
+ const router = express.Router();
+ 
+-// Kartu "Pengingat hari ini" di Dashboard — berganti tiap hari
+-router.get('/today', auth, (req, res) => {
+-  const total = db.prepare('SELECT COUNT(*) c FROM reminders').get().c;
+-  // Hari dihitung berdasarkan Asia/Jakarta (UTC+7, tanpa DST) agar berganti tepat tengah malam WIB
+-  const dayNumber = Math.floor((Date.now() + 7 * 3600 * 1000) / 86400000);
+-  const row = db
+-    .prepare('SELECT * FROM reminders ORDER BY id LIMIT 1 OFFSET ?')
+-    .get(dayNumber % total);
+-  res.json(row);
++router.get('/today', auth, async (req, res, next) => {
++  try {
++    const countRow = await db.get('SELECT COUNT(*)::int AS c FROM reminders');
++    const total = countRow ? countRow.c : 0;
++    if (!total) return res.json(null);
++    const dayNumber = Math.floor((Date.now() + 7 * 3600 * 1000) / 86400000);
++    const row = await db.get('SELECT * FROM reminders ORDER BY id LIMIT 1 OFFSET $1', [dayNumber % total]);
++    res.json(row);
++  } catch (err) {
++    next(err);
++  }
+ });
+ 
+ module.exports = router;
+diff --git a/src/routes/report.js b/src/routes/report.js
+index 587f2b9..987ff2b 100644
+--- a/src/routes/report.js
++++ b/src/routes/report.js
+@@ -5,38 +5,41 @@ const { CATEGORIES } = require('../services/correction');
+ 
+ const router = express.Router();
+ 
+-// Layar "Laporan peningkatan": skor rata-rata + ketepatan per kategori
+-// (ketepatan kategori = 100 dikurangi persentase kesalahan kategori itu terhadap seluruh kata yang pernah dikoreksi)
+-router.get('/', auth, (req, res) => {
+-  const rows = db
+-    .prepare('SELECT score, total_words, mistakes FROM corrections WHERE user_id = ?')
+-    .all(req.user.id);
++router.get('/', auth, async (req, res, next) => {
++  try {
++    const rows = await db.all(
++      'SELECT score, total_words, mistakes FROM corrections WHERE user_id = $1',
++      [req.user.id]
++    );
+ 
+-  const scores = rows.map((r) => r.score).filter((n) => Number.isFinite(n));
+-  const average_score = scores.length
+-    ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)
+-    : null;
++    const scores = rows.map((r) => r.score).filter((n) => Number.isFinite(n));
++    const average_score = scores.length
++      ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)
++      : null;
+ 
+-  const errors = Object.fromEntries(CATEGORIES.map((c) => [c, 0]));
+-  let words = 0;
+-  for (const r of rows) {
+-    if (!r.total_words) continue; // data lama tanpa rincian kata
+-    words += r.total_words;
+-    let list = [];
+-    try {
+-      list = r.mistakes ? JSON.parse(r.mistakes) : [];
+-    } catch {
+-      list = [];
++    const errors = Object.fromEntries(CATEGORIES.map((c) => [c, 0]));
++    let words = 0;
++    for (const r of rows) {
++      if (!r.total_words) continue;
++      words += r.total_words;
++      let list = [];
++      try {
++        list = r.mistakes ? JSON.parse(r.mistakes) : [];
++      } catch {
++        list = [];
++      }
++      for (const m of list) if (m.category in errors) errors[m.category]++;
+     }
+-    for (const m of list) if (m.category in errors) errors[m.category]++;
+-  }
+ 
+-  const categories = CATEGORIES.map((name) => ({
+-    name,
+-    score: words ? Math.max(0, Math.round(100 * (1 - errors[name] / words))) : null,
+-  }));
++    const categories = CATEGORIES.map((name) => ({
++      name,
++      score: words ? Math.max(0, Math.round(100 * (1 - errors[name] / words))) : null,
++    }));
+ 
+-  res.json({ average_score, total_corrections: rows.length, categories });
++    res.json({ average_score, total_corrections: rows.length, categories });
++  } catch (err) {
++    next(err);
++  }
+ });
+ 
+ module.exports = router;
+diff --git a/src/routes/videos.js b/src/routes/videos.js
+index 27f5b1e..69ceb77 100644
+--- a/src/routes/videos.js
++++ b/src/routes/videos.js
+@@ -8,7 +8,6 @@ const db = require('../db');
+ 
+ const router = express.Router();
+ 
+-// Video disimpan di subfolder "videos" pada lokasi unggahan yang sama dengan foto (UPLOAD_DIR bila diisi)
+ const uploadDir = process.env.UPLOAD_DIR
+   ? path.resolve(process.env.UPLOAD_DIR)
+   : path.join(__dirname, '..', '..', 'uploads');
+@@ -18,8 +17,6 @@ fs.mkdirSync(videoDir, { recursive: true });
+ const MAX_MB = Number(process.env.VIDEO_MAX_MB) || 200;
+ const EXT = { 'video/mp4': 'mp4', 'video/quicktime': 'mov' };
+ 
+-// Pemutar <video> tidak bisa mengirim header Authorization, jadi alamat file video
+-// juga menerima token lewat ?t=. Endpoint lain tetap memakai header seperti biasa.
+ function auth(req, res, next) {
+   const header = req.headers.authorization || '';
+   const token = header.startsWith('Bearer ')
+@@ -36,12 +33,15 @@ function auth(req, res, next) {
+   }
+ }
+ 
+-// Peran dibaca dari database (bukan dari token) supaya perubahan peran langsung berlaku
+-function adminOnly(req, res, next) {
+-  const u = db.prepare('SELECT role FROM users WHERE id = ?').get(req.user.id);
+-  if (!u || u.role !== 'admin')
+-    return res.status(403).json({ message: 'Hanya admin yang bisa mengunggah video' });
+-  next();
++async function adminOnly(req, res, next) {
++  try {
++    const u = await db.get('SELECT role FROM users WHERE id = $1', [req.user.id]);
++    if (!u || u.role !== 'admin')
++      return res.status(403).json({ message: 'Hanya admin yang bisa mengunggah video' });
++    next();
++  } catch (err) {
++    next(err);
++  }
+ }
+ 
+ const upload = multer({
+@@ -67,65 +67,74 @@ const present = (r) => ({
+ 
+ const removeFile = (p) => p && fs.unlink(p, () => {});
+ 
+-// Halaman "Kelas Video": semua pengguna yang sudah masuk bisa melihat daftar video
+-router.get('/', auth, (req, res) => {
+-  const rows = db
+-    .prepare('SELECT id, title, file_path, link_url, created_at FROM videos ORDER BY id DESC')
+-    .all();
+-  res.json(rows.map(present));
++router.get('/', auth, async (req, res, next) => {
++  try {
++    const rows = await db.all('SELECT id, title, file_path, link_url, created_at FROM videos ORDER BY id DESC');
++    res.json(rows.map(present));
++  } catch (err) {
++    next(err);
++  }
+ });
+ 
+-// Admin: unggah video (field form "video") ATAU tempel tautan (field "link"), plus "title"
+-router.post('/', auth, adminOnly, upload.single('video'), (req, res) => {
++router.post('/', auth, adminOnly, upload.single('video'), async (req, res, next) => {
+   const tmp = req.file ? req.file.path : null;
+   const fail = (code, message) => {
+     removeFile(tmp);
+     return res.status(code).json({ message });
+   };
+ 
+-  const title = typeof req.body.title === 'string' ? req.body.title.trim() : '';
+-  const link = typeof req.body.link === 'string' ? req.body.link.trim() : '';
+-  if (!title) return fail(400, 'Judul video wajib diisi');
+-  if (title.length > 120) return fail(400, 'Judul video maksimal 120 karakter');
+-  if (req.file && link) return fail(400, 'Pilih salah satu: video dari galeri atau tautan video');
+-  if (!req.file && !link) return fail(400, 'Pilih video dari galeri atau tempel tautan video');
+-
+-  if (link) {
+-    let ok = false;
+-    try {
+-      ok = ['http:', 'https:'].includes(new URL(link).protocol);
+-    } catch {
+-      ok = false;
++  try {
++    const title = typeof req.body.title === 'string' ? req.body.title.trim() : '';
++    const link = typeof req.body.link === 'string' ? req.body.link.trim() : '';
++    if (!title) return fail(400, 'Judul video wajib diisi');
++    if (title.length > 120) return fail(400, 'Judul video maksimal 120 karakter');
++    if (req.file && link) return fail(400, 'Pilih salah satu: video dari galeri atau tautan video');
++    if (!req.file && !link) return fail(400, 'Pilih video dari galeri atau tempel tautan video');
++
++    if (link) {
++      let ok = false;
++      try {
++        ok = ['http:', 'https:'].includes(new URL(link).protocol);
++      } catch {
++        ok = false;
++      }
++      if (!ok || link.length > 500) return fail(400, 'Tautan video tidak valid');
+     }
+-    if (!ok || link.length > 500) return fail(400, 'Tautan video tidak valid');
+-  }
+ 
+-  const info = db
+-    .prepare('INSERT INTO videos (title, file_path, link_url, mime, created_by) VALUES (?,?,?,?,?)')
+-    .run(title, req.file ? req.file.filename : null, link || null, req.file ? req.file.mimetype : null, req.user.id);
+-  const row = db
+-    .prepare('SELECT id, title, file_path, link_url, created_at FROM videos WHERE id = ?')
+-    .get(Number(info.lastInsertRowid));
+-  res.status(201).json(present(row));
++    const row = await db.get(
++      'INSERT INTO videos (title, file_path, link_url, mime, created_by) VALUES ($1,$2,$3,$4,$5) RETURNING id, title, file_path, link_url, created_at',
++      [title, req.file ? req.file.filename : null, link || null, req.file ? req.file.mimetype : null, req.user.id]
++    );
++    res.status(201).json(present(row));
++  } catch (err) {
++    removeFile(tmp);
++    next(err);
++  }
+ });
+ 
+-// File video (mendukung Range supaya bisa diputar dan digeser tanpa mengunduh seluruhnya)
+-router.get('/:id/file', auth, (req, res) => {
+-  const r = db.prepare('SELECT file_path, mime FROM videos WHERE id = ?').get(req.params.id);
+-  if (!r || !r.file_path) return res.status(404).json({ message: 'Video tidak ditemukan' });
+-  const file = path.join(videoDir, path.basename(r.file_path));
+-  if (!fs.existsSync(file)) return res.status(404).json({ message: 'File video tidak ditemukan' });
+-  res.type(r.mime || 'video/mp4');
+-  res.sendFile(file, { headers: { 'Cache-Control': 'private, max-age=0' } });
++router.get('/:id/file', auth, async (req, res, next) => {
++  try {
++    const r = await db.get('SELECT file_path, mime FROM videos WHERE id = $1', [req.params.id]);
++    if (!r || !r.file_path) return res.status(404).json({ message: 'Video tidak ditemukan' });
++    const file = path.join(videoDir, path.basename(r.file_path));
++    if (!fs.existsSync(file)) return res.status(404).json({ message: 'File video tidak ditemukan' });
++    res.type(r.mime || 'video/mp4');
++    res.sendFile(file, { headers: { 'Cache-Control': 'private, max-age=0' } });
++  } catch (err) {
++    next(err);
++  }
+ });
+ 
+-// Admin: hapus video (file ikut terhapus bila videonya hasil unggahan)
+-router.delete('/:id', auth, adminOnly, (req, res) => {
+-  const r = db.prepare('SELECT file_path FROM videos WHERE id = ?').get(req.params.id);
+-  if (!r) return res.status(404).json({ message: 'Video tidak ditemukan' });
+-  db.prepare('DELETE FROM videos WHERE id = ?').run(req.params.id);
+-  if (r.file_path) removeFile(path.join(videoDir, path.basename(r.file_path)));
+-  res.json({ message: 'Video dihapus' });
++router.delete('/:id', auth, adminOnly, async (req, res, next) => {
++  try {
++    const r = await db.get('SELECT file_path FROM videos WHERE id = $1', [req.params.id]);
++    if (!r) return res.status(404).json({ message: 'Video tidak ditemukan' });
++    await db.query('DELETE FROM videos WHERE id = $1', [req.params.id]);
++    if (r.file_path) removeFile(path.join(videoDir, path.basename(r.file_path)));
++    res.json({ message: 'Video dihapus' });
++  } catch (err) {
++    next(err);
++  }
+ });
+ 
+-module.exports = router;
+\ No newline at end of file
++module.exports = router;
+diff --git a/src/server.js b/src/server.js
+index 82340c0..4728ea3 100644
+--- a/src/server.js
++++ b/src/server.js
+@@ -60,5 +60,8 @@ app.use((err, req, res, next) => {
+   res.status(500).json({ message: 'Terjadi kesalahan pada server' });
+ });
+ 
++const { initDb } = require('./db');
+ const port = process.env.PORT || 3000;
+-app.listen(port, () => console.log(`QalaMu API berjalan di http://localhost:${port}`));
+\ No newline at end of file
++initDb()
++  .then(() => app.listen(port, () => console.log(`QalaMu API berjalan di http://localhost:${port}`)))
++  .catch((err) => { console.error('Gagal koneksi PostgreSQL:', err); process.exit(1); });
+\ No newline at end of file

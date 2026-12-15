@@ -3,6 +3,7 @@ const multer = require('multer');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { uploadDir, removeFile } = require('../uploads');
 const { rateLimit } = require('express-rate-limit');
 const db = require('../db');
 const auth = require('../middleware/auth');
@@ -10,8 +11,8 @@ const { analyzeHandwriting } = require('../services/correction');
 
 const router = express.Router();
 router.use(auth);
+router.param('id', auth.validId);
 
-// Baris database -> respons API (kolom mistakes disimpan sebagai JSON; data lama dianggap kosong)
 function present(r) {
   let mistakes = [];
   try {
@@ -22,13 +23,16 @@ function present(r) {
   return { ...r, mistakes, image_url: `/api/corrections/${r.id}/image` };
 }
 
-// Lokasi foto bisa diatur lewat UPLOAD_DIR (mis. disk permanen di hosting); bila kosong memakai folder uploads/
-const uploadDir = process.env.UPLOAD_DIR
-  ? path.resolve(process.env.UPLOAD_DIR)
-  : path.join(__dirname, '..', '..', 'uploads');
-fs.mkdirSync(uploadDir, { recursive: true });
+// Jenis gambar ditentukan dari isi berkas (bukan dari klaim browser) agar sesuai dengan yang dikirim ke AI
+function sniffImage(buf) {
+  if (buf.length >= 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])))
+    return { mime: 'image/png', ext: 'png' };
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return { mime: 'image/jpeg', ext: 'jpeg' };
+  if (buf.length >= 12 && buf.toString('latin1', 0, 4) === 'RIFF' && buf.toString('latin1', 8, 12) === 'WEBP')
+    return { mime: 'image/webp', ext: 'webp' };
+  return null;
+}
 
-// Batasi permintaan koreksi per pengguna (setiap panggilan memakan biaya API AI)
 const correctionLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 20,
@@ -48,78 +52,98 @@ const upload = multer({
       : cb(Object.assign(new Error('Hanya JPG, PNG, atau WEBP'), { expose: true })),
 });
 
-// Layar "Koreksi": kirim foto tulisan (kamera / galeri) -> field form "image"
 router.post('/', correctionLimiter, upload.single('image'), async (req, res) => {
   if (!req.file) return res.status(400).json({ message: 'Foto tulisan wajib diunggah (field: image)' });
 
+  const img = sniffImage(req.file.buffer);
+  if (!img) return res.status(400).json({ message: 'Berkas bukan gambar JPG, PNG, atau WEBP yang valid' });
+
+  let filename;
   try {
-    const result = await analyzeHandwriting(req.file.buffer, req.file.mimetype);
+    const result = await analyzeHandwriting(req.file.buffer, img.mime);
 
-    const ext = req.file.mimetype.split('/')[1];
-    const filename = `${crypto.randomUUID()}.${ext}`;
-    fs.writeFileSync(path.join(uploadDir, filename), req.file.buffer);
+    filename = `${crypto.randomUUID()}.${img.ext}`;
+    await fs.promises.writeFile(path.join(uploadDir, filename), req.file.buffer);
 
-    const info = db
-      .prepare(
-        `INSERT INTO corrections
-           (user_id, image_path, recognized_text, corrected_text, feedback, score, total_words, correct_words, mistakes)
-         VALUES (?,?,?,?,?,?,?,?,?)`
-      )
-      .run(
+    const created = await db.get(
+      `INSERT INTO corrections
+         (user_id, image_path, recognized_text, corrected_text, feedback, score, total_words, correct_words, mistakes)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+      [
         req.user.id, filename, result.recognized_text, result.corrected_text, result.feedback, result.score,
-        result.total_words, result.correct_words, JSON.stringify(result.mistakes)
-      );
+        result.total_words, result.correct_words, JSON.stringify(result.mistakes),
+      ]
+    );
 
-    res.status(201).json({ id: Number(info.lastInsertRowid), image_url: `/api/corrections/${info.lastInsertRowid}/image`, ...result });
+    res.status(201).json({ id: created.id, image_url: `/api/corrections/${created.id}/image`, ...result });
   } catch (err) {
     console.error(err);
+    // Bila penyimpanan ke database gagal, foto yang sudah tertulis di disk dibersihkan agar tidak menjadi berkas yatim
+    if (filename) removeFile(path.join(uploadDir, filename));
     res.status(500).json({ message: 'Gagal memproses koreksi tulisan' });
   }
 });
 
-// Tab Riwayat
-router.get('/', (req, res) => {
-  const rows = db
-    .prepare(
-      `SELECT id, image_path, recognized_text, corrected_text, feedback, score,
-              total_words, correct_words, mistakes, created_at
-       FROM corrections WHERE user_id = ? ORDER BY id DESC`
-    )
-    .all(req.user.id)
-    .map(present);
-  res.json(rows);
+router.get('/', async (req, res, next) => {
+  try {
+    const rows = (
+      await db.all(
+        `SELECT id, image_path, recognized_text, corrected_text, feedback, score,
+                total_words, correct_words, mistakes, created_at
+         FROM corrections WHERE user_id = $1 ORDER BY id DESC`,
+        [req.user.id]
+      )
+    ).map(present);
+    res.json(rows);
+  } catch (err) {
+    next(err);
+  }
 });
 
-// Foto hanya bisa dibuka oleh pemiliknya (butuh token)
-router.get('/:id/image', (req, res) => {
-  const r = db
-    .prepare('SELECT image_path FROM corrections WHERE id = ? AND user_id = ?')
-    .get(req.params.id, req.user.id);
-  if (!r) return res.status(404).json({ message: 'Data tidak ditemukan' });
-  const file = path.join(uploadDir, path.basename(r.image_path));
-  if (!fs.existsSync(file)) return res.status(404).json({ message: 'Foto tidak ditemukan' });
-  res.sendFile(file, { headers: { 'Cache-Control': 'private, max-age=0' } });
+router.get('/:id/image', async (req, res, next) => {
+  try {
+    const r = await db.get(
+      'SELECT image_path FROM corrections WHERE id = $1 AND user_id = $2',
+      [req.params.id, req.user.id]
+    );
+    if (!r) return res.status(404).json({ message: 'Data tidak ditemukan' });
+    const file = path.join(uploadDir, path.basename(r.image_path));
+    if (!fs.existsSync(file)) return res.status(404).json({ message: 'Foto tidak ditemukan' });
+    res.sendFile(file, { headers: { 'Cache-Control': 'private, max-age=0' } });
+  } catch (err) {
+    next(err);
+  }
 });
 
-router.get('/:id', (req, res) => {
-  const r = db
-    .prepare('SELECT * FROM corrections WHERE id = ? AND user_id = ?')
-    .get(req.params.id, req.user.id);
-  if (!r) return res.status(404).json({ message: 'Data tidak ditemukan' });
-  res.json(present(r));
+router.get('/:id', async (req, res, next) => {
+  try {
+    const r = await db.get(
+      'SELECT * FROM corrections WHERE id = $1 AND user_id = $2',
+      [req.params.id, req.user.id]
+    );
+    if (!r) return res.status(404).json({ message: 'Data tidak ditemukan' });
+    res.json(present(r));
+  } catch (err) {
+    next(err);
+  }
 });
 
-router.delete('/:id', (req, res) => {
-  const row = db
-    .prepare('SELECT image_path FROM corrections WHERE id = ? AND user_id = ?')
-    .get(req.params.id, req.user.id);
-  const info = db
-    .prepare('DELETE FROM corrections WHERE id = ? AND user_id = ?')
-    .run(req.params.id, req.user.id);
-  if (!row || !info.changes) return res.status(404).json({ message: 'Data tidak ditemukan' });
-  // Hapus file fotonya setelah baris database berhasil dihapus
-  fs.unlink(path.join(uploadDir, path.basename(row.image_path)), () => {});
-  res.json({ message: 'Riwayat dihapus' });
+router.delete('/:id', async (req, res, next) => {
+  try {
+    const row = await db.get(
+      'SELECT image_path FROM corrections WHERE id = $1 AND user_id = $2',
+      [req.params.id, req.user.id]
+    );
+    const del = await db.query(
+      'DELETE FROM corrections WHERE id = $1 AND user_id = $2',
+      [req.params.id, req.user.id]
+    );
+    if (!row || !del.rowCount) return res.status(404).json({ message: 'Data tidak ditemukan' });
+    removeFile(path.join(uploadDir, path.basename(row.image_path)));
+    res.json({ message: 'Riwayat dihapus' });
+  } catch (err) {
+    next(err);
+  }
 });
 
 module.exports = router;

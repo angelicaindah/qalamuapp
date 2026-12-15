@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>QalaMu</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Inter:wght@400;500;600;700&family=Jost:wght@500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cream: '#FAF7F2',
+            sand: '#F2ECE1',
+            tealbrand: {
+              50: '#EAF7F4',
+              100: '#D0EFE8',
+              500: '#1E9B87',
+              600: '#178270',
+              700: '#12695B',
+              800: '#0E5247',
+            },
+            amberbrand: {
+              100: '#FEF3DC',
+              400: '#F7C25E',
+              500: '#F2B138',
+              600: '#D9941E',
+            },
+            navy: '#1B2234',
+          },
+          fontFamily: {
+            sans: ['Inter', 'Jost', 'system-ui', 'sans-serif'],
+            display: ['Jost', 'Inter', 'sans-serif'],
+            arabic: ['Amiri', 'serif'],
+          },
+          boxShadow: {
+            soft: '0 8px 30px -12px rgba(27, 34, 52, 0.08)',
+            card: '0 4px 18px -6px rgba(27, 34, 52, 0.06)',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    .screen { display: none; opacity: 0; transform: translateY(10px); }
+    .screen.active { display: block; animation: screenIn 0.35s cubic-bezier(.22,.8,.3,1) forwards; }
+    @keyframes screenIn { to { opacity: 1; transform: translateY(0); } }
+    .ring-score { --p: 0; background: conic-gradient(#1E9B87 calc(var(--p) * 1%), #E9E2D4 0); }
+    .bar-fill { transition: height 0.75s cubic-bezier(.22,.8,.3,1); }
+    .btn.load .spin { display: inline-block; }
+    .skel { background: linear-gradient(90deg, #E7E1D5, #F5F1E8, #E7E1D5); background-size: 200%; animation: sh 1.2s infinite; }
+    @keyframes sh { to { background-position: -200%; } }
+  </style>
+</head>
+<body class="bg-cream text-navy font-sans antialiased min-h-screen selection:bg-tealbrand-100 selection:text-tealbrand-800">
+
+  <!-- Toast -->
+  <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 -translate-y-4 opacity-0 pointer-events-none z-50 px-5 py-2.5 rounded-full text-sm font-medium text-white bg-navy shadow-lg transition-all duration-300 max-w-[90vw] text-center"></div>
+
+  <!-- Video Player Modal -->
+  <div id="vplayer" onclick="if(event.target===this)closeVideo()" class="fixed inset-0 z-50 hidden flex-col items-center justify-center bg-navy/90 backdrop-blur-sm p-5">
+    <button type="button" onclick="closeVideo()" aria-label="Tutup" class="absolute top-5 right-5 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <div id="vbox" class="w-full max-w-3xl rounded-2xl overflow-hidden bg-black shadow-2xl"></div>
+    <div id="vname" class="text-white text-sm font-medium mt-3.5 w-full max-w-3xl text-center"></div>
+  </div>
+
+  <!-- App Container -->
+  <div class="min-h-screen flex flex-col max-w-2xl mx-auto bg-cream relative">
+    <main class="flex-1 px-5 sm:px-8 pt-6 pb-28">
+
+      <!-- 1. SPLASH -->
+      <section id="splash" class="screen active">
+        <div class="min-h-[75vh] flex flex-col items-center justify-center text-center">
+          <div class="w-24 h-24 rounded-3xl bg-white shadow-soft border border-[#EAE3D5] flex items-center justify-center mb-5">
+            <svg class="w-14 h-14" viewBox="0 0 100 110" fill="none" stroke="#1E9B87" stroke-width="5.5" stroke-linecap="round">
+              <rect x="8" y="6" width="84" height="84" rx="42"/>
+              <rect x="18" y="16" width="64" height="64" rx="32" stroke="#F2B138"/>
+              <rect x="28" y="26" width="44" height="44" rx="22"/>
+              <path d="M62 66l24 30M52 70l24 30"/>
+            </svg>
+          </div>
+          <h1 class="font-display text-3xl font-bold text-navy tracking-tight">QalaMu</h1>
+          <p class="text-sm text-slate-500 mt-1.5">Koreksi Tulisan Bahasa Arab dengan AI</p>
+        </div>
+      </section>
+
+      <!-- 2. LOGIN -->
+      <section id="login" class="screen">
+        <div class="max-w-md mx-auto pt-4">
+          <div class="text-center mb-8">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-tealbrand-50 text-tealbrand-700 text-xs font-semibold mb-3">
+              <span class="w-1.5 h-1.5 rounded-full bg-tealbrand-500"></span> Aplikasi Belajar Bahasa Arab
+            </div>
+            <h1 class="font-display text-3xl font-bold text-tealbrand-700 tracking-tight">QalaMu</h1>
+          </div>
+
+          <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-soft border border-[#EAE3D5]">
+            <h2 class="font-display text-xl font-bold text-navy">Ahlan Wasahlan!</h2>
+            <p class="text-xs text-slate-500 mt-1">Masuk untuk melanjutkan</p>
+
+            <div class="mt-5">
+              <label class="block text-xs font-semibold text-slate-700 mb-2">Masuk Sebagai</label>
+              <div id="l_seg" class="grid grid-cols-2 p-1 rounded-xl bg-cream border border-[#E6DFD1]">
+                <button type="button" data-r="user" onclick="pickRole('l','user')" class="py-2 text-xs font-semibold rounded-lg bg-tealbrand-500 text-white shadow-sm transition">Pengguna</button>
+                <button type="button" data-r="admin" onclick="pickRole('l','admin')" class="py-2 text-xs font-medium rounded-lg text-slate-600 hover:text-navy transition">Admin</button>
+              </div>
+            </div>
+
+            <div class="mt-4">
+              <label for="l_email" class="block text-xs font-semibold text-slate-700 mb-1.5">Email</label>
+              <input id="l_email" type="email" autocomplete="email"
+                class="w-full h-11 px-4 rounded-xl border border-[#DFD8C8] bg-cream/40 text-sm text-navy focus:outline-none focus:bg-white focus:border-tealbrand-500 focus:ring-4 focus:ring-tealbrand-500/15 transition">
+            </div>
+
+            <div class="mt-4">
+              <label for="l_pass" class="block text-xs font-semibold text-slate-700 mb-1.5">Kata Sandi</label>
+              <div class="relative">
+                <input id="l_pass" type="password" autocomplete="current-password"
+                  class="w-full h-11 pl-4 pr-11 rounded-xl border border-[#DFD8C8] bg-cream/40 text-sm text-navy focus:outline-none focus:bg-white focus:border-tealbrand-500 focus:ring-4 focus:ring-tealbrand-500/15 transition">
+                <button type="button" data-i="eye" onclick="togglePw('l_pass')" aria-label="Lihat kata sandi"
+                  class="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-tealbrand-600 hover:bg-tealbrand-50 transition"></button>
+              </div>
+            </div>
+
+            <button type="button" id="b_login" onclick="doLogin()"
+              class="btn w-full mt-6 h-11 rounded-xl bg-navy hover:bg-slate-800 disabled:opacity-70 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-md shadow-navy/15 transition">
+              <span class="spin hidden w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin"></span>
+              <span>Masuk</span>
+            </button>
+
+            <button type="button" onclick="go('register')" class="w-full mt-4 text-center text-xs font-semibold text-tealbrand-600 hover:underline">
+              Belum memiliki akun
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. REGISTER -->
+      <section id="register" class="screen">
+        <div class="max-w-md mx-auto pt-2">
+          <div class="text-center mb-6">
+            <h1 class="font-display text-3xl font-bold text-tealbrand-700 tracking-tight">QalaMu</h1>
+          </div>
+
+          <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-soft border border-[#EAE3D5]">
+            <h2 class="font-display text-xl font-bold text-navy">Bikin Akun</h2>
+
+            <div class="mt-5">
+              <label for="r_name" class="block text-xs font-semibold text-slate-700 mb-1.5">Nama</label>
+              <input id="r_name" autocomplete="name"
+                class="w-full h-11 px-4 rounded-xl border border-[#DFD8C8] bg-cream/40 text-sm focus:outline-none focus:bg-white focus:border-tealbrand-500 focus:ring-4 focus:ring-tealbrand-500/15 transition">
+            </div>
+
+            <div class="mt-4">
+              <label for="r_email" class="block text-xs font-semibold text-slate-700 mb-1.5">Email</label>
+              <input id="r_email" type="email"
+                class="w-full h-11 px-4 rounded-xl border border-[#DFD8C8] bg-cream/40 text-sm focus:outline-none focus:bg-white focus:border-tealbrand-500 focus:ring-4 focus:ring-tealbrand-500/15 transition">
+            </div>
+
+            <div class="mt-4">
+              <label for="r_pass" class="block text-xs font-semibold text-slate-700 mb-1.5">Kata Sandi</label>
+              <div class="relative">
+                <input id="r_pass" type="password" autocomplete="new-password" oninput="checkPw(this.value)"
+                  class="w-full h-11 pl-4 pr-11 rounded-xl border border-[#DFD8C8] bg-cream/40 text-sm focus:outline-none focus:bg-white focus:border-tealbrand-500 focus:ring-4 focus:ring-tealbrand-500/15 transition">
+                <button type="button" data-i="eye" onclick="togglePw('r_pass')" aria-label="Lihat kata sandi"
+                  class="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-tealbrand-600 hover:bg-tealbrand-50 transition"></button>
+              </div>
+              <div id="pw_rules" class="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-[11px] text-slate-400">
+                <span data-r="len" class="inline-flex items-center gap-1">○ Min. 8 karakter</span>
+                <span data-r="up" class="inline-flex items-center gap-1">○ 1 huruf besar</span>
+                <span data-r="num" class="inline-flex items-center gap-1">○ 1 angka</span>
+              </div>
+            </div>
+
+            <div class="mt-4">
+              <label class="block text-xs font-semibold text-slate-700 mb-2">Akun Sebagai</label>
+              <div id="r_seg" class="grid grid-cols-2 p-1 rounded-xl bg-cream border border-[#E6DFD1]">
+                <button type="button" data-r="user" onclick="pickRole('r','user')" class="py-2 text-xs font-semibold rounded-lg bg-tealbrand-500 text-white shadow-sm transition">Pengguna</button>
+                <button type="button" data-r="admin" onclick="pickRole('r','admin')" class="py-2 text-xs font-medium rounded-lg text-slate-600 hover:text-navy transition">Admin</button>
+              </div>
+            </div>
+
+            <div id="r_code_f" class="mt-4 hidden">
+              <label for="r_code" class="block text-xs font-semibold text-slate-700 mb-1.5">Kode Admin</label>
+              <input id="r_code" type="password" autocomplete="off"
+                class="w-full h-11 px-4 rounded-xl border border-[#DFD8C8] bg-cream/40 text-sm focus:outline-none focus:bg-white focus:border-tealbrand-500 focus:ring-4 focus:ring-tealbrand-500/15 transition">
+            </div>
+
+            <button type="button" id="b_reg" onclick="doRegister()"
+              class="btn w-full mt-6 h-11 rounded-xl bg-tealbrand-500 hover:bg-tealbrand-600 disabled:opacity-70 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-md shadow-tealbrand-500/20 transition">
+              <span class="spin hidden w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin"></span>
+              <span>Daftar</span>
+            </button>
+
+            <button type="button" onclick="go('login')" class="w-full mt-4 text-center text-xs font-semibold text-tealbrand-600 hover:underline">
+              Sudah punya akun? Masuk
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. PROFILE SETUP -->
+      <section id="profile2" class="screen">
+        <div class="max-w-md mx-auto pt-4">
+          <div class="text-center mb-6">
+            <h1 class="font-display text-3xl font-bold text-tealbrand-700">QalaMu</h1>
+          </div>
+          <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-soft border border-[#EAE3D5]">
+            <div class="mt-2">
+              <label for="p_user" class="block text-xs font-semibold text-slate-700 mb-1.5">Nama Pengguna</label>
+              <input id="p_user"
+                class="w-full h-11 px-4 rounded-xl border border-[#DFD8C8] bg-cream/40 text-sm focus:outline-none focus:bg-white focus:border-tealbrand-500 focus:ring-4 focus:ring-tealbrand-500/15 transition">
+            </div>
+            <div class="mt-4">
+              <label for="p_gender" class="block text-xs font-semibold text-slate-700 mb-1.5">Jenis Kelamin</label>
+              <select id="p_gender"
+                class="w-full h-11 px-4 rounded-xl border border-[#DFD8C8] bg-cream/40 text-sm focus:outline-none focus:bg-white focus:border-tealbrand-500 focus:ring-4 focus:ring-tealbrand-500/15 transition">
+                <option value="perempuan">Perempuan</option>
+                <option value="laki-laki">Laki-laki</option>
+              </select>
+            </div>
+            <button type="button" id="b_prof" onclick="doProfile()"
+              class="btn w-full mt-6 h-11 rounded-xl bg-navy hover:bg-slate-800 disabled:opacity-70 text-white text-sm font-semibold flex items-center justify-center gap-2 transition">
+              <span class="spin hidden w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin"></span>
+              <span>Selanjutnya</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. DASHBOARD -->
+      <section id="dashboard" class="screen">
+        <div class="flex items-center justify-between gap-3 mb-5">
+          <div class="flex items-center gap-3">
+            <div data-i="user" class="w-11 h-11 rounded-full bg-tealbrand-50 border border-tealbrand-100 text-tealbrand-700 flex items-center justify-center shrink-0"></div>
+            <div>
+              <p class="text-xs font-medium text-slate-500">Assalamu'alaikum,</p>
+              <p id="d_name" class="font-display text-base font-bold text-navy leading-tight">…</p>
+            </div>
+          </div>
+          <button type="button" onclick="go('koreksi')" class="px-4 py-2 rounded-xl bg-tealbrand-500 hover:bg-tealbrand-600 text-white text-xs font-semibold shadow-sm shadow-tealbrand-500/25 transition">
+            + Pindai Baru
+          </button>
+        </div>
+
+        <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-tealbrand-600 via-tealbrand-500 to-tealbrand-700 p-6 text-white shadow-soft mb-6">
+          <div class="absolute -right-8 -top-8 w-36 h-36 rounded-full bg-white/10"></div>
+          <div class="absolute right-6 -bottom-10 w-28 h-28 rounded-full bg-amberbrand-400/20"></div>
+          <div class="relative z-10 max-w-md">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-sm text-[11px] font-semibold text-tealbrand-50 mb-3">
+              ✨ Asisten Koreksi Bahasa Arab
+            </span>
+            <h2 class="font-display text-xl sm:text-2xl font-bold leading-snug">
+              Tulis, koreksi, dan tingkatkan kemampuan Bahasa Arab kamu bersama QalaMu!
+            </h2>
+            <button type="button" onclick="go('koreksi')" class="mt-4 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amberbrand-400 hover:bg-amberbrand-500 text-navy text-xs font-bold shadow-sm transition">
+              Mulai Koreksi →
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3 sm:gap-4 mb-6">
+          <button type="button" onclick="go('koreksi')" class="group bg-white hover:bg-tealbrand-50/60 border border-[#EAE3D5] hover:border-tealbrand-500/40 rounded-2xl p-3.5 sm:p-4 flex flex-col items-center gap-2.5 shadow-card transition-all hover:-translate-y-0.5">
+            <span data-i="pencil" class="w-11 h-11 rounded-xl bg-tealbrand-50 text-tealbrand-600 group-hover:bg-tealbrand-500 group-hover:text-white flex items-center justify-center transition"></span>
+            <span class="text-xs font-semibold text-navy leading-tight text-center">Koreksi Tulisan</span>
+          </button>
+          <button type="button" onclick="go('koreksi')" class="group bg-white hover:bg-tealbrand-50/60 border border-[#EAE3D5] hover:border-tealbrand-500/40 rounded-2xl p-3.5 sm:p-4 flex flex-col items-center gap-2.5 shadow-card transition-all hover:-translate-y-0.5">
+            <span data-i="search" class="w-11 h-11 rounded-xl bg-amberbrand-100 text-amberbrand-600 group-hover:bg-amberbrand-500 group-hover:text-white flex items-center justify-center transition"></span>
+            <span class="text-xs font-semibold text-navy leading-tight text-center">Koreksi Harakat</span>
+          </button>
+          <button type="button" onclick="toast('Fitur segera hadir')" class="group bg-white hover:bg-slate-50 border border-[#EAE3D5] rounded-2xl p-3.5 sm:p-4 flex flex-col items-center gap-2.5 shadow-card transition-all hover:-translate-y-0.5">
+            <span data-i="book" class="w-11 h-11 rounded-xl bg-sand text-slate-600 group-hover:bg-navy group-hover:text-white flex items-center justify-center transition"></span>
+            <span class="text-xs font-semibold text-navy leading-tight text-center">Kamus</span>
+          </button>
+          <button type="button" onclick="go('koreksi')" class="group bg-white hover:bg-tealbrand-50/60 border border-[#EAE3D5] hover:border-tealbrand-500/40 rounded-2xl p-3.5 sm:p-4 flex flex-col items-center gap-2.5 shadow-card transition-all hover:-translate-y-0.5">
+            <span data-i="edit" class="w-11 h-11 rounded-xl bg-tealbrand-50 text-tealbrand-600 group-hover:bg-tealbrand-500 group-hover:text-white flex items-center justify-center transition"></span>
+            <span class="text-xs font-semibold text-navy leading-tight text-center">Latihan</span>
+          </button>
+          <button type="button" onclick="go('riwayat')" class="group bg-white hover:bg-tealbrand-50/60 border border-[#EAE3D5] hover:border-tealbrand-500/40 rounded-2xl p-3.5 sm:p-4 flex flex-col items-center gap-2.5 shadow-card transition-all hover:-translate-y-0.5">
+            <span data-i="clock" class="w-11 h-11 rounded-xl bg-amberbrand-100 text-amberbrand-600 group-hover:bg-amberbrand-500 group-hover:text-white flex items-center justify-center transition"></span>
+            <span class="text-xs font-semibold text-navy leading-tight text-center">Riwayat</span>
+          </button>
+          <button type="button" onclick="go('video')" class="group bg-white hover:bg-tealbrand-50/60 border border-[#EAE3D5] hover:border-tealbrand-500/40 rounded-2xl p-3.5 sm:p-4 flex flex-col items-center gap-2.5 shadow-card transition-all hover:-translate-y-0.5">
+            <span data-i="video" class="w-11 h-11 rounded-xl bg-navy/5 text-navy group-hover:bg-navy group-hover:text-white flex items-center justify-center transition"></span>
+            <span class="text-xs font-semibold text-navy leading-tight text-center">Kelas Video</span>
+          </button>
+        </div>
+
+        <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-soft border border-[#EAE3D5]">
+          <div class="pb-3 border-b border-[#F0EAE0] text-center">
+            <span class="inline-flex items-center gap-2 px-4 py-1.5 rounded-xl bg-amberbrand-400/90 text-navy text-xs font-bold">
+              ☀ Pengingat Hari Ini
+            </span>
+          </div>
+          <div id="d_rem" class="text-center pt-4 pb-1">
+            <div class="skel h-4 w-3/4 rounded-md mx-auto mt-4"></div>
+            <div class="skel h-3 w-1/2 rounded-md mx-auto mt-3"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. KOREKSI -->
+      <section id="koreksi" class="screen">
+        <button type="button" onclick="go('dashboard')" class="inline-flex items-center gap-1.5 text-sm font-semibold text-tealbrand-700 mb-4">
+          <span data-i="back"></span> Koreksi tulisan
+        </button>
+        <div class="rounded-2xl bg-tealbrand-50 border border-tealbrand-100 px-4 py-3 text-xs sm:text-sm text-tealbrand-800 font-medium text-center mb-4">
+          Silakan foto tulisan yang akan dikoreksi!
+        </div>
+        <div id="k_prev" class="relative h-72 sm:h-80 rounded-3xl bg-white border-2 border-dashed border-[#DFD7C6] flex items-center justify-center overflow-hidden text-slate-400 text-sm text-center shadow-card">
+          Belum ada foto
+        </div>
+        <div class="flex items-center justify-center gap-6 mt-5">
+          <label class="flex flex-col items-center gap-1.5 cursor-pointer group">
+            <span data-i="image" class="w-14 h-14 rounded-2xl bg-white border border-[#EAE3D5] shadow-card text-navy group-hover:border-tealbrand-500 group-hover:text-tealbrand-600 flex items-center justify-center transition"></span>
+            <span class="text-xs font-semibold text-slate-700">Galeri</span>
+            <input type="file" accept="image/*" multiple onchange="addGallery(this)" class="hidden">
+          </label>
+          <label onclick="pindai(event)" class="flex flex-col items-center gap-1.5 cursor-pointer group">
+            <span data-i="camera" class="w-14 h-14 rounded-2xl bg-tealbrand-500 text-white shadow-md shadow-tealbrand-500/25 group-hover:bg-tealbrand-600 flex items-center justify-center transition"></span>
+            <span id="pin_t" class="text-xs font-semibold text-navy">Pindai</span>
+            <input type="file" accept="image/*" capture="environment" onchange="doCorrect(this)" class="hidden">
+          </label>
+        </div>
+      </section>
+
+      <!-- 7. GALERI -->
+      <section id="galeri" class="screen">
+        <button type="button" onclick="go('koreksi')" class="inline-flex items-center gap-1.5 text-sm font-semibold text-tealbrand-700 mb-4">
+          <span data-i="back"></span> Koreksi tulisan
+        </button>
+        <div class="rounded-2xl bg-tealbrand-50 border border-tealbrand-100 px-4 py-3 text-xs font-medium text-tealbrand-800 text-center mb-4">
+          Pilih foto tulisan arab
+        </div>
+        <div id="g_grid" class="grid grid-cols-3 gap-3 pb-24"></div>
+      </section>
+
+      <!-- 8. HASIL -->
+      <section id="hasil" class="screen">
+        <button type="button" onclick="backFromResult()" class="inline-flex items-center gap-1.5 text-sm font-semibold text-tealbrand-700 mb-4">
+          <span data-i="back"></span> Koreksi tulisan
+        </button>
+        <div id="h_body"></div>
+      </section>
+
+      <!-- 9. RIWAYAT -->
+      <section id="riwayat" class="screen">
+        <h2 class="font-display text-xl font-bold text-navy mb-4">Riwayat koreksi</h2>
+        <div id="h_list" class="space-y-3"></div>
+      </section>
+
+      <!-- 10. PROFIL -->
+      <section id="profil" class="screen">
+        <button type="button" onclick="go('dashboard')" class="inline-flex items-center gap-1.5 text-sm font-semibold text-tealbrand-700 mb-4">
+          <span data-i="back"></span> Profil
+        </button>
+        <div class="bg-white rounded-3xl p-5 shadow-soft border border-[#EAE3D5] flex items-center gap-3.5 mb-4">
+          <div data-i="user" class="w-12 h-12 rounded-full bg-tealbrand-50 text-tealbrand-700 flex items-center justify-center"></div>
+          <div>
+            <b id="pr_name" class="font-display text-base font-bold text-navy block">…</b>
+            <span class="text-xs text-slate-500">Laporan peningkatan</span>
+          </div>
+        </div>
+        <div class="rounded-3xl bg-navy text-white p-5 sm:p-6 shadow-soft mb-5">
+          <small class="text-xs text-slate-300">Skor rata-rata</small>
+          <b id="pr_avg" class="block font-display text-4xl font-bold text-amberbrand-400 mt-1">–</b>
+        </div>
+        <div class="bg-white rounded-3xl p-5 shadow-soft border border-[#EAE3D5]">
+          <div id="pr_chart"></div>
+        </div>
+        <button type="button" onclick="logout()" class="w-full mt-6 h-11 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-sm font-semibold transition">
+          Keluar
+        </button>
+      </section>
+
+      <!-- 11. KELAS VIDEO -->
+      <section id="video" class="screen">
+        <div class="flex items-center justify-between gap-2 mb-4">
+          <button type="button" onclick="go('dashboard')" class="inline-flex items-center gap-1.5 text-sm font-semibold text-tealbrand-700">
+            <span data-i="back"></span> Kelas Video
+          </button>
+          <button type="button" id="v_add" style="display:none" onclick="go('videoadd')" class="px-3.5 py-2 rounded-xl bg-tealbrand-500 hover:bg-tealbrand-600 text-white text-xs font-semibold shadow-sm transition">
+            + Tambah video
+          </button>
+        </div>
+        <div class="mb-5">
+          <input id="v_q" type="search" placeholder="Cari judul video" oninput="renderVideos()"
+            class="w-full h-11 px-4 rounded-2xl border border-[#DFD8C8] bg-white text-sm text-navy shadow-card focus:outline-none focus:border-tealbrand-500 focus:ring-4 focus:ring-tealbrand-500/15 transition">
+        </div>
+        <div id="v_list"></div>
+      </section>
+
+      <!-- 12. TAMBAH VIDEO -->
+      <section id="videoadd" class="screen">
+        <div class="flex items-center justify-between gap-2 mb-4">
+          <button type="button" onclick="go('video')" class="inline-flex items-center gap-1.5 text-sm font-semibold text-tealbrand-700">
+            <span data-i="back"></span> Kelas Video
+          </button>
+          <button type="button" onclick="resetVideoForm()" class="px-3 py-1.5 rounded-lg bg-tealbrand-50 text-tealbrand-700 text-xs font-semibold">+ Tambah video</button>
+        </div>
+        <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-soft border border-[#EAE3D5] space-y-4">
+          <div class="h-44 rounded-2xl bg-cream border-2 border-dashed border-[#DFD7C6] flex flex-col items-center justify-center gap-2 text-center p-4">
+            <label class="px-5 py-2.5 rounded-full bg-tealbrand-500 hover:bg-tealbrand-600 text-white text-xs font-semibold cursor-pointer shadow-sm transition">
+              <span id="v_pickt">Pilih video dari galeri</span>
+              <input id="v_file" type="file" accept="video/mp4,video/quicktime,.mp4,.mov" onchange="pickVideo(this)" class="hidden">
+            </label>
+            <small class="text-[11px] text-slate-400">MP4 atau MOV, maksimal 10 menit</small>
+            <small id="v_fname" class="text-xs font-semibold text-tealbrand-700 break-all"></small>
+          </div>
+          <div>
+            <label for="v_link" class="block text-xs font-semibold text-slate-700 mb-1.5">Atau tempel tautan video</label>
+            <input id="v_link" type="url" inputmode="url" oninput="linkTyped()"
+              class="w-full h-11 px-4 rounded-xl border border-[#DFD8C8] bg-cream/40 text-sm focus:outline-none focus:bg-white focus:border-tealbrand-500 focus:ring-4 focus:ring-tealbrand-500/15 transition">
+          </div>
+          <div>
+            <label for="v_title" class="block text-xs font-semibold text-slate-700 mb-1.5">Judul video</label>
+            <input id="v_title" maxlength="120"
+              class="w-full h-11 px-4 rounded-xl border border-[#DFD8C8] bg-cream/40 text-sm focus:outline-none focus:bg-white focus:border-tealbrand-500 focus:ring-4 focus:ring-tealbrand-500/15 transition">
+          </div>
+          <button type="button" id="b_vid" onclick="sendVideo()"
+            class="btn w-full h-11 rounded-xl bg-tealbrand-500 hover:bg-tealbrand-600 disabled:opacity-70 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-md shadow-tealbrand-500/20 transition">
+            <span class="spin hidden w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin"></span>
+            <span id="b_vid_t">Unggah Video</span>
+          </button>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Floating Selection Bar -->
+    <div id="selbar" class="fixed bottom-24 left-1/2 -translate-x-1/2 w-[calc(100%-2.5rem)] max-w-xl z-30 bg-navy text-white rounded-2xl px-4 py-3 flex items-center justify-between shadow-xl opacity-0 pointer-events-none translate-y-4 transition-all duration-300">
+      <div>
+        <b id="sb_t" class="block text-xs font-semibold">1 foto dipilih</b>
+        <small class="text-[11px] text-slate-300">Tulisan terbaca jelas</small>
+      </div>
+      <button type="button" id="b_gal" onclick="correctSelected()"
+        class="btn px-4 py-2 rounded-xl bg-amberbrand-400 hover:bg-amberbrand-500 disabled:opacity-70 text-navy text-xs font-bold flex items-center gap-2 transition">
+        <span class="spin hidden w-3.5 h-3.5 border-2 border-navy/30 border-t-navy rounded-full animate-spin"></span>
+        <span>Koreksi Tulisan</span>
+      </button>
+    </div>
+
+    <!-- Bottom Navigation -->
+    <nav id="nav" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-2xl z-30 bg-white/95 backdrop-blur-md border-t border-[#EAE3D5] px-4 py-2.5 flex items-center justify-around shadow-soft translate-y-full transition-transform duration-300">
+      <button type="button" data-s="dashboard" data-i="home" onclick="go('dashboard')" aria-label="Beranda" class="nav-btn flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl text-slate-400 transition"><span class="text-[10px]">Beranda</span></button>
+      <button type="button" data-s="koreksi" data-i="scan" onclick="go('koreksi')" aria-label="Koreksi" class="nav-btn flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl text-slate-400 transition"><span class="text-[10px]">Koreksi</span></button>
+      <button type="button" data-s="riwayat" data-i="clock" onclick="go('riwayat')" aria-label="Riwayat" class="nav-btn flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl text-slate-400 transition"><span class="text-[10px]">Riwayat</span></button>
+      <button type="button" data-s="profil" data-i="user" onclick="go('profil')" aria-label="Profil" class="nav-btn flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl text-slate-400 transition"><span class="text-[10px]">Profil</span></button>
+    </nav>
+  </div>
+
+<script>
+const $=id=>document.getElementById(id);
+const P={home:'<path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/>',
+scan:'<path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M4 12h16"/>',
+clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+pencil:'<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>',
+search:'<circle cx="11" cy="11" r="6"/><path d="M20 20l-4-4M9 11h4"/>',
+book:'<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3zM8 8h7M8 12h7"/>',
+edit:'<path d="M4 20h16M6 16l1-4 9-9 3 3-9 9z"/>',
+image:'<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.5"/><path d="M4 18l5-5 4 4 3-3 4 4"/>',
+camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+back:'<path d="M15 5l-7 7 7 7"/>',
+check:'<path d="M5 12l5 5 9-10"/>',
+flip:'<path d="M20 12a8 8 0 01-14 5.3M4 12A8 8 0 0118 6.7M18 3v4h-4M6 21v-4h4"/>',
+eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+video:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4-2.5z"/>',
+trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 001 1h8a1 1 0 001-1l1-12M9 7V4h6v3"/>',
+eyeoff:'<path d="M3 3l18 18M10.6 5.1A9.7 9.7 0 0112 5c6.4 0 10 7 10 7a17 17 0 01-3.2 4M6.6 6.6A16.6 16.6 0 002 12s3.6 7 10 7c1.7 0 3.2-.4 4.5-1M9.9 9.9a3 3 0 004.2 4.2"/>'};
+const ico=(s,z=22)=>`<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${P[s]}</svg>`;
+document.querySelectorAll('[data-i]').forEach(e=>{const s=e.dataset.i,z=e.classList.contains('nav-btn')?21:20;e.insertAdjacentHTML('afterbegin',ico(s,z))});
+
+let token=localStorage.getItem('qm_token'),tt,myRole=null,loginRole='user',regRole='user';
+function toast(m,bad){const t=$('toast');t.textContent=m;t.className='fixed top-5 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full text-sm font-medium text-white shadow-lg transition-all duration-300 max-w-[90vw] text-center '+(bad?'bg-red-600 opacity-100 translate-y-0':'bg-navy opacity-100 translate-y-0');clearTimeout(tt);tt=setTimeout(()=>{t.classList.remove('opacity-100','translate-y-0');t.classList.add('opacity-0','-translate-y-4','pointer-events-none')},2800)}
+async function api(path,o={}){o.headers=Object.assign({},o.headers,token?{Authorization:'Bearer '+token}:{});
+ if(o.body&&!(o.body instanceof FormData)){o.headers['Content-Type']='application/json';o.body=JSON.stringify(o.body)}
+ const r=await fetch(path,o),d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.message||'Terjadi kesalahan');return d}
+async function busy(id,fn){const b=$(id);b.classList.add('load');b.disabled=true;try{await fn()}catch(e){toast(e.message,1)}finally{b.classList.remove('load');b.disabled=false}}
+function updateSelbar(show){const sb=$('selbar');sb.classList.toggle('opacity-100',show);sb.classList.toggle('translate-y-0',show);sb.classList.toggle('pointer-events-auto',show);sb.classList.toggle('opacity-0',!show);sb.classList.toggle('translate-y-4',!show);sb.classList.toggle('pointer-events-none',!show)}
+function go(s){closeVideo();if(s!=='koreksi'&&camStream){stopCam();resetPin()}
+ document.querySelectorAll('.screen').forEach(e=>e.classList.remove('active'));$(s).classList.add('active');
+ window.scrollTo({top:0});
+ const showNav=['dashboard','koreksi','galeri','hasil','riwayat','profil','video','videoadd'].includes(s);
+ $('nav').classList.toggle('translate-y-full',!showNav);
+ const navKey=({galeri:'koreksi',hasil:'koreksi',video:'dashboard',videoadd:'dashboard'})[s]||s;
+ document.querySelectorAll('#nav button').forEach(n=>{const on=n.dataset.s===navKey;n.classList.toggle('text-tealbrand-600',on);n.classList.toggle('bg-tealbrand-50',on);n.classList.toggle('font-semibold',on);n.classList.toggle('text-slate-400',!on)});
+ updateSelbar(false);
+ if(s==='login'||s==='register')['l_pass','r_pass'].forEach(id=>togglePw(id,true));
+ if(s==='dashboard')loadDashboard();if(s==='riwayat')loadHistory();if(s==='profil')loadProfile();if(s==='galeri')renderGallery();if(s==='video')loadVideos();if(s==='videoadd')resetVideoForm()}
+function checkPw(v){const r={len:v.length>=8,up:/[A-Z]/.test(v),num:/[0-9]/.test(v)};
+ document.querySelectorAll('#pw_rules span').forEach(s=>{const ok=r[s.dataset.r];s.classList.toggle('text-tealbrand-600',ok);s.classList.toggle('font-semibold',ok);s.textContent=(ok?'✓ ':'○ ')+s.textContent.replace(/^[✓○]\s*/,'')})}
+function togglePw(id,hide){const i=$(id),b=i.nextElementSibling,show=hide?false:i.type==='password';
+ i.type=show?'text':'password';b.innerHTML=ico(show?'eyeoff':'eye',18);b.setAttribute('aria-label',show?'Sembunyikan kata sandi':'Lihat kata sandi')}
+const esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const save=d=>{token=d.token;localStorage.setItem('qm_token',token)};
+const doLogin=()=>busy('b_login',async()=>{const d=await api('/api/auth/login',{method:'POST',body:{email:$('l_email').value,password:$('l_pass').value,role:loginRole}});save(d);myRole=d.user.role;go(d.user.profile_complete?'dashboard':'profile2')});
+const doRegister=()=>busy('b_reg',async()=>{const d=await api('/api/auth/register',{method:'POST',body:{name:$('r_name').value,email:$('r_email').value,password:$('r_pass').value,role:regRole,admin_code:regRole==='admin'?$('r_code').value:undefined}});save(d);myRole=d.user.role;go(myRole==='admin'?'dashboard':'profile2')});
+const doProfile=()=>busy('b_prof',async()=>{await api('/api/profile',{method:'PUT',body:{username:$('p_user').value,gender:$('p_gender').value}});toast('Profil tersimpan');go('dashboard')});
+async function loadDashboard(){try{const m=await api('/api/me');myRole=m.role;$('d_name').textContent=(m.username||m.name)+(m.role==='admin'?' · Admin':'');const r=await api('/api/reminder/today');
+ $('d_rem').innerHTML=`<div class="font-arabic text-2xl sm:text-3xl text-navy leading-loose" dir="rtl">${esc(r.arabic)}</div><div class="text-xs font-semibold text-tealbrand-700 mt-3">${esc(r.latin)}</div><div class="text-xs text-slate-500 mt-2 leading-relaxed max-w-md mx-auto">"${esc(r.translation)}"</div>`}catch{logout()}}
+let gallery=[],gSel=-1,resultFrom='koreksi',histCache=[];
+const verdict=n=>n>=95?'Sempurna':n>=75?'Hampir sempurna':n>=50?'Cukup baik':'Perlu banyak latihan';
+function renderResult(r){
+ const m=r.mistakes||[],hasW=Number.isFinite(r.total_words)&&Number.isFinite(r.correct_words);
+ $('h_body').innerHTML=`<div class="h-48 sm:h-56 rounded-3xl bg-white border border-[#EAE3D5] overflow-hidden flex items-center justify-center shadow-card"><img data-src="${r.image_url}" alt="" class="w-full h-full object-contain"></div>
+ <div class="mt-4 bg-white rounded-3xl p-4 sm:p-5 shadow-soft border border-[#EAE3D5] flex items-center gap-4"><div class="ring-score w-16 h-16 rounded-full shrink-0 grid place-items-center" style="--p:${Number(r.score)||0}"><span class="w-12 h-12 rounded-full bg-white grid place-items-center font-display font-bold text-lg text-navy">${esc(r.score)}</span></div>
+ <div><b class="block font-display text-base font-bold text-navy">${verdict(Number(r.score)||0)}</b>${hasW?`<small class="text-xs text-slate-500">${esc(r.correct_words)} dari ${esc(r.total_words)} kata sudah tepat</small>`:''}</div></div>`
+ +(m.length?`<h3 class="font-display text-sm font-bold text-navy mt-6 mb-3">Perlu diperbaiki (${m.length})</h3><div class="space-y-3">`+m.map(x=>`<div class="bg-white rounded-2xl p-4 shadow-card border border-[#EAE3D5]"><div class="flex items-center justify-center gap-3 font-arabic text-2xl bg-cream rounded-xl py-2.5 px-4" dir="rtl"><span class="text-red-600 line-through">${esc(x.wrong)}</span><span class="text-slate-400 text-base">←</span><span class="text-tealbrand-700 font-bold">${esc(x.correct)}</span></div><p class="text-xs text-slate-600 mt-3 leading-relaxed">${esc(x.explanation)}</p><span class="inline-block mt-2.5 text-[11px] font-semibold text-tealbrand-700 bg-tealbrand-50 rounded-full px-3 py-0.5">${esc(x.category)}</span></div>`).join('')+'</div>':(hasW?'<div class="mt-5 p-4 rounded-2xl bg-tealbrand-50 text-tealbrand-800 text-sm font-semibold text-center">Semua kata sudah tepat.</div>':''))
+ +(r.feedback?`<div class="mt-4 p-4 rounded-2xl bg-sand/70 text-xs text-slate-700 leading-relaxed">${esc(r.feedback)}</div>`:'')}
+function showResult(r,from){resultFrom=from||'koreksi';renderResult(r);go('hasil');loadImgs($('h_body'))}
+const backFromResult=()=>go(resultFrom==='riwayat'?'riwayat':'koreksi');
+let camStream=null,camFallback=false;
+function resetPin(){$('pin_t').textContent='Pindai';if($('k_vid'))$('k_prev').textContent='Belum ada foto'}
+function stopCam(){if(camStream)camStream.getTracks().forEach(t=>t.stop());camStream=null}
+let camFacing='environment';
+const openStream=f=>navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:f}},audio:false});
+async function startCam(){
+ try{camStream=await openStream(camFacing)}
+ catch{camFallback=true;toast('Kamera tidak bisa dibuka. Ketuk Pindai sekali lagi untuk memakai kamera bawaan.',1);return}
+ await showCam()}
+async function showCam(){
+ $('k_prev').innerHTML='<video id="k_vid" autoplay playsinline muted class="w-full h-full object-cover"></video>';$('k_vid').srcObject=camStream;
+ $('k_vid').style.transform=camFacing==='user'?'scaleX(-1)':'';$('pin_t').textContent='Ambil foto';
+ try{const n=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput').length;
+  if(n>1&&$('k_vid'))$('k_prev').insertAdjacentHTML('beforeend',`<button type="button" class="absolute top-3 right-3 w-10 h-10 rounded-full bg-navy/70 text-white grid place-items-center backdrop-blur-sm" title="Ganti kamera" onclick="switchCam()">${ico('flip',18)}</button>`)}catch{}}
+async function switchCam(){
+ const next=camFacing==='environment'?'user':'environment';stopCam();
+ try{camStream=await openStream(next);camFacing=next}
+ catch{toast('Tidak bisa berpindah kamera',1);try{camStream=await openStream(camFacing)}catch{resetPin();return}}
+ await showCam()}
+function shot(){const v=$('k_vid');if(!v||!v.videoWidth)return;
+ const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
+ c.toBlob(async b=>{stopCam();resetPin();if(!b)return toast('Gagal mengambil foto',1);toast('Memeriksa tulisan…');
+  try{showResult(await runCorrection(new File([b],'scan.jpg',{type:'image/jpeg'})),'koreksi')}catch(e){toast(e.message,1)}},'image/jpeg',.92)}
+function pindai(e){
+ if(camStream){e.preventDefault();return shot()}
+ if(camFallback||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.isSecureContext)return;
+ e.preventDefault();startCam()}
+async function runCorrection(file){$('k_prev').innerHTML=`<img src="${URL.createObjectURL(file)}" class="w-full h-full object-contain">`;
+ const fd=new FormData();fd.append('image',file);return api('/api/corrections',{method:'POST',body:fd})}
+async function doCorrect(inp){const f=inp.files[0];if(!f)return;toast('Memeriksa tulisan…');
+ try{showResult(await runCorrection(f),'koreksi')}catch(e){toast(e.message,1)}inp.value=''}
+function renderGallery(){
+ $('g_grid').innerHTML=`<label class="aspect-square rounded-2xl bg-white border border-[#EAE3D5] shadow-card grid place-items-center text-tealbrand-600 cursor-pointer">${ico('camera',24)}<input type="file" accept="image/*" capture="environment" onchange="addGallery(this)" class="hidden"></label>`
+ +`<label class="aspect-square rounded-2xl bg-white border border-[#EAE3D5] shadow-card grid place-items-center text-navy cursor-pointer">${ico('image',24)}<input type="file" accept="image/*" multiple onchange="addGallery(this)" class="hidden"></label>`
+ +gallery.map((g,i)=>`<div class="relative aspect-square rounded-2xl overflow-hidden cursor-pointer border-2 ${i===gSel?'border-tealbrand-500':'border-transparent'} bg-sand" onclick="selGallery(${i})"><img src="${g.url}" alt="" class="w-full h-full object-cover">${i===gSel?`<i class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-tealbrand-500 text-white grid place-items-center">${ico('check',13)}</i>`:''}</div>`).join('');
+ $('sb_t').textContent='1 foto dipilih';
+ updateSelbar(gSel>=0&&$('galeri').classList.contains('active'))}
+function addGallery(inp){const fs=[...inp.files].filter(f=>f.type.startsWith('image/'));inp.value='';if(!fs.length)return;
+ fs.forEach(f=>gallery.push({file:f,url:URL.createObjectURL(f)}));gSel=gallery.length-1;go('galeri')}
+function selGallery(i){gSel=gSel===i?-1:i;renderGallery()}
+const correctSelected=()=>busy('b_gal',async()=>{const g=gallery[gSel];if(!g)return;toast('Memeriksa tulisan…');showResult(await runCorrection(g.file),'koreksi')});
+async function loadImgs(root){root.querySelectorAll('img[data-src]').forEach(async im=>{try{const r=await fetch(im.dataset.src,{headers:{Authorization:'Bearer '+token}});if(r.ok)im.src=URL.createObjectURL(await r.blob())}catch{}})}
+async function loadHistory(){let l;try{l=await api('/api/corrections')}catch(e){$('h_list').innerHTML='<div class="text-center py-14 text-sm text-slate-400">Gagal memuat riwayat.</div>';toast(e.message,1);return}
+ histCache=l;$('h_list').innerHTML=l.length?l.map((r,i)=>
+ `<div class="bg-white hover:border-tealbrand-500/40 border border-[#EAE3D5] rounded-2xl p-3.5 flex items-center gap-3.5 shadow-card cursor-pointer transition" onclick="showResult(histCache[${i}],'riwayat')"><img data-src="${r.image_url}" class="w-16 h-16 rounded-xl object-cover bg-sand shrink-0"><div class="flex-1 min-w-0"><div class="font-arabic text-lg text-navy truncate" dir="rtl">${esc(r.corrected_text)}</div><div class="flex items-center justify-between mt-1.5"><small class="text-[11px] text-slate-400">${esc(r.created_at)}</small><span class="px-2.5 py-0.5 rounded-full bg-tealbrand-50 text-tealbrand-700 text-xs font-bold">${esc(r.score)}</span></div></div></div>`).join(''):'<div class="text-center py-14 text-sm text-slate-400">Belum ada riwayat koreksi.<br>Mulai dari tab kamera ya!</div>';loadImgs($('h_list'))}
+async function loadProfile(){try{const m=await api('/api/me');$('pr_name').textContent=m.name;
+ const r=await api('/api/report');$('pr_avg').textContent=r.average_score??'–';
+ const has=r.categories.some(c=>c.score!==null);
+ $('pr_chart').innerHTML=has?`<div class="flex items-end justify-around gap-4 h-52 pt-6 px-2">${r.categories.map(c=>`<div class="flex-1 h-full flex flex-col items-center justify-end"><span class="text-xs font-bold text-tealbrand-700 mb-1.5">${c.score??''}</span><div class="w-full max-w-[46px] bg-cream rounded-t-xl h-36 flex items-end overflow-hidden border border-[#EAE3D5]"><div class="bar-fill w-full bg-gradient-to-t from-tealbrand-600 to-tealbrand-500 rounded-t-lg" style="height:0%" data-h="${c.score||0}%"></div></div><span class="text-[11px] font-semibold text-slate-600 mt-2 text-center">${esc(c.name)}</span></div>`).join('')}</div>`:'<div class="text-center py-10 text-sm text-slate-400">Belum ada data.<br>Mulai koreksi tulisan dulu ya!</div>';
+ requestAnimationFrame(()=>requestAnimationFrame(()=>$('pr_chart').querySelectorAll('[data-h]').forEach(el=>el.style.height=el.dataset.h)))
+}catch(e){$('pr_chart').innerHTML='<div class="text-center py-10 text-sm text-slate-400">Gagal memuat laporan.</div>';toast(e.message,1)}}
+function pickRole(sc,r){if(sc==='l')loginRole=r;else{regRole=r;$('r_code_f').classList.toggle('hidden',r!=='admin')}
+ document.querySelectorAll('#'+sc+'_seg button').forEach(b=>{const on=b.dataset.r===r;b.className=on?'py-2 text-xs font-semibold rounded-lg bg-tealbrand-500 text-white shadow-sm transition':'py-2 text-xs font-medium rounded-lg text-slate-600 hover:text-navy transition'})}
+let vidCache=[],vFile=null;
+const ytId=u=>{const m=String(u).match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/);return m?m[1]:null};
+const isDirect=u=>/\.(mp4|mov|webm)(\?|#|$)/i.test(u);
+function ago(s){const t=new Date(String(s).replace(' ','T')+'Z').getTime();if(!t)return'';const d=Math.max(0,Math.floor((Date.now()-t)/1000));
+ if(d<60)return'baru saja';const m=Math.floor(d/60);if(m<60)return m+' menit yang lalu';const h=Math.floor(m/60);if(h<24)return h+' jam yang lalu';
+ const dd=Math.floor(h/24);if(dd<30)return dd+' hari yang lalu';const mo=Math.floor(dd/30);return mo<12?mo+' bulan yang lalu':Math.floor(dd/365)+' tahun yang lalu'}
+const vthumb=v=>{if(v.kind==='file')return `<video src="${v.video_url}?t=${token}#t=0.1" preload="metadata" muted playsinline class="w-full h-full object-cover"></video>`;
+ const y=ytId(v.link_url);return y?`<img src="https://img.youtube.com/vi/${y}/hqdefault.jpg" alt="" class="w-full h-full object-cover opacity-85" onerror="this.remove()">`:''};
+async function loadVideos(){$('v_add').style.display=myRole==='admin'?'':'none';$('v_q').value='';
+ try{vidCache=await api('/api/videos')}catch(e){$('v_list').innerHTML='<div class="text-center py-14 text-sm text-slate-400">Gagal memuat video.</div>';toast(e.message,1);return}
+ renderVideos()}
+function renderVideos(){const q=$('v_q').value.trim().toLowerCase(),adm=myRole==='admin',l=vidCache.filter(v=>v.title.toLowerCase().includes(q));
+ $('v_list').innerHTML=l.length?`<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">${l.map(v=>`<div class="group bg-white rounded-2xl overflow-hidden border border-[#EAE3D5] shadow-card cursor-pointer transition hover:-translate-y-0.5" onclick="playVideo(${v.id})"><div class="relative aspect-video bg-navy flex items-center justify-center overflow-hidden">${vthumb(v)}<div class="absolute inset-0 flex items-center justify-center"><span class="w-12 h-12 rounded-full bg-white/90 text-tealbrand-600 flex items-center justify-center shadow-lg">${ico('video',22)}</span></div>${adm?`<button type="button" class="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-navy/75 hover:bg-red-600 text-white flex items-center justify-center" onclick="event.stopPropagation();deleteVideo(${v.id})" aria-label="Hapus video">${ico('trash',16)}</button>`:''}</div><div class="p-3.5"><div class="font-display text-sm font-bold text-navy">${esc(v.title)}</div><div class="text-[11px] text-slate-400 mt-1">Kelas Video · Diunggah ${ago(v.created_at)}</div></div></div>`).join('')}</div>`
+  :`<div class="text-center py-14 text-sm text-slate-400">${q?'Video tidak ditemukan.':'Belum ada video.'+(adm?'<br>Ketuk "+ Tambah video" untuk mengunggah.':'')}</div>`}
+async function deleteVideo(id){const v=vidCache.find(x=>x.id===id);if(!v||!confirm('Hapus video "'+v.title+'"?'))return;
+ try{await api('/api/videos/'+id,{method:'DELETE'});vidCache=vidCache.filter(x=>x.id!==id);renderVideos();toast('Video dihapus')}catch(e){toast(e.message,1)}}
+function playVideo(id){const v=vidCache.find(x=>x.id===id);if(!v)return;let h,direct=false;
+ if(v.kind==='file')h=`<video class="w-full aspect-video" src="${v.video_url}?t=${token}" controls autoplay playsinline></video>`;
+ else{const y=ytId(v.link_url);
+  if(y)h=`<iframe class="w-full aspect-video border-0" src="https://www.youtube-nocookie.com/embed/${y}?autoplay=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+  else if(isDirect(v.link_url)){h='<video class="w-full aspect-video" controls autoplay playsinline></video>';direct=true}
+  else{window.open(v.link_url,'_blank','noopener');return}}
+ $('vbox').innerHTML=h;if(direct)$('vbox').firstChild.src=v.link_url;$('vname').textContent=v.title;$('vplayer').classList.remove('hidden');$('vplayer').classList.add('flex')}
+function closeVideo(){$('vplayer').classList.add('hidden');$('vplayer').classList.remove('flex');$('vbox').innerHTML=''}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeVideo()});
+function resetVideoForm(){vFile=null;$('v_link').value='';$('v_title').value='';$('v_file').value='';$('v_fname').textContent='';$('v_pickt').textContent='Pilih video dari galeri'}
+const videoDuration=f=>new Promise(res=>{const v=document.createElement('video'),u=URL.createObjectURL(f);let done=false;
+ const end=d=>{if(done)return;done=true;URL.revokeObjectURL(u);res(Number.isFinite(d)?d:0)};
+ v.preload='metadata';v.onloadedmetadata=()=>end(v.duration);v.onerror=()=>end(0);setTimeout(()=>end(0),4000);v.src=u});
+async function pickVideo(inp){let f=inp.files[0];inp.value='';if(!f)return;
+ if(!/^video\/(mp4|quicktime)$/.test(f.type)&&!/\.(mp4|mov)$/i.test(f.name))return toast('Video harus berformat MP4 atau MOV',1);
+ if(f.size>200*1024*1024)return toast('Ukuran video maksimal 200 MB',1);
+ if((await videoDuration(f))>600)return toast('Durasi video maksimal 10 menit',1);
+ if(!/^video\/(mp4|quicktime)$/.test(f.type))f=new File([f],f.name,{type:/\.mov$/i.test(f.name)?'video/quicktime':'video/mp4'});
+ vFile=f;$('v_link').value='';$('v_fname').textContent=f.name;$('v_pickt').textContent='Ganti video'}
+function linkTyped(){if($('v_link').value&&vFile){vFile=null;$('v_fname').textContent='';$('v_pickt').textContent='Pilih video dari galeri'}}
+function sendVideo(){const title=$('v_title').value.trim(),link=$('v_link').value.trim();
+ if(!vFile&&!link)return toast('Pilih video dari galeri atau tempel tautan video',1);
+ if(!title)return toast('Judul video wajib diisi',1);
+ const fd=new FormData();fd.append('title',title);if(vFile)fd.append('video',vFile);else fd.append('link',link);
+ const b=$('b_vid'),t=$('b_vid_t'),x=new XMLHttpRequest();b.classList.add('load');b.disabled=true;
+ const end=()=>{b.classList.remove('load');b.disabled=false;t.textContent='Unggah Video'};
+ x.open('POST','/api/videos');x.setRequestHeader('Authorization','Bearer '+token);
+ x.upload.onprogress=e=>{if(e.lengthComputable&&vFile)t.textContent='Mengunggah '+Math.round(e.loaded/e.total*100)+'%'};
+ x.onload=()=>{end();let d={};try{d=JSON.parse(x.responseText)}catch{}
+  if(x.status>=200&&x.status<300){toast('Video berhasil diunggah');go('video')}else toast(d.message||'Gagal mengunggah video',1)};
+ x.onerror=()=>{end();toast('Koneksi terputus saat mengunggah',1)};
+ x.send(fd)}
+function logout(){token=null;myRole=null;localStorage.removeItem('qm_token');go('login')}
+setTimeout(async()=>{if(!token)return go('login');try{const m=await api('/api/me');myRole=m.role;if(m.role!=='admin'&&(!m.username||!m.gender))return go('profile2')}catch{}go('dashboard')},1700);
+</script>
+</body>
+</html>

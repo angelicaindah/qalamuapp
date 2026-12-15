@@ -1,436 +1,674 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" class="scroll-smooth">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>QalaMu</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
-<style>
-:root{--col:560px;--pad:max(28px,calc((100% - var(--col))/2));--green:#1d5c1d;--green2:#2f7a2f;--ink:#12121f;--teal:#1b4d3e;--gray:#e9e9e9;--beige:#d8bf99;--bg:#f4f4f4;--ease:cubic-bezier(.22,.8,.3,1)}
-*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
-body{font-family:Jost,"Segoe UI",sans-serif;background:#fff;min-height:100vh;color:var(--ink)}
-.phone{width:100%;height:100vh;height:100dvh;background:#fff;position:relative;overflow:hidden}
-.status{position:absolute;top:0;left:0;right:0;height:46px;z-index:30;display:flex;justify-content:space-between;align-items:center;padding:6px 30px 0;font-size:14px;font-weight:600;pointer-events:none}
-.notch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:96px;height:28px;background:#000;border-radius:20px;z-index:31}
-.screen{position:absolute;inset:0;padding:calc(48px + env(safe-area-inset-top,0px)) var(--pad) calc(100px + env(safe-area-inset-bottom,0px));overflow-y:auto;opacity:0;visibility:hidden;transform:translateY(14px) scale(.99);transition:opacity .35s var(--ease),transform .45s var(--ease),visibility 0s .35s;scrollbar-width:none}
-.screen::-webkit-scrollbar{display:none}
-.screen.active{opacity:1;visibility:visible;transform:none;transition:opacity .4s var(--ease),transform .5s var(--ease)}
-.brand{color:var(--green);font-weight:700;font-size:28px;text-align:center;letter-spacing:.3px}
-.stagger>*{opacity:0;transform:translateY(12px)}
-.active .stagger>*{animation:rise .55s var(--ease) forwards;animation-delay:calc(var(--i,0)*70ms)}
-@keyframes rise{to{opacity:1;transform:none}}
-h2{color:var(--green);font-size:20px;font-weight:600}
-.sub{color:var(--green);font-size:12px;opacity:.85}
-.field{margin-top:18px}
-.field label{display:block;color:var(--green);font-size:15px;margin-bottom:6px;font-weight:500}
-.field input,.field select{width:100%;height:42px;padding:0 14px;border:1.2px solid var(--green2);border-radius:12px;font:inherit;font-size:14px;background:#fff;outline:0;transition:box-shadow .25s,border-color .25s}
-.field input:focus,.field select:focus{box-shadow:0 0 0 4px #2f7a2f22;border-color:var(--green)}
-.btn{display:flex;align-items:center;justify-content:center;gap:8px;margin:30px auto 0;min-width:120px;height:40px;padding:0 30px;border:0;border-radius:999px;background:var(--ink);color:#fff;font:inherit;font-size:14px;font-weight:500;cursor:pointer;transition:transform .2s var(--ease),box-shadow .2s,opacity .2s;box-shadow:0 6px 16px #12121f33}
-.btn:hover{transform:translateY(-2px);box-shadow:0 10px 22px #12121f44}.btn:active{transform:scale(.96)}
-.btn[disabled]{opacity:.7;pointer-events:none}
-.spin{width:14px;height:14px;border:2px solid #fff6;border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;display:none}
-.btn.load .spin{display:block}@keyframes sp{to{transform:rotate(360deg)}}
-.link{display:block;text-align:center;margin-top:16px;font-size:13px;color:var(--green);cursor:pointer;background:none;border:0;font-family:inherit;width:100%}
-.link:hover{text-decoration:underline}
-/* splash */
-#splash{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0}
-#splash svg{width:104px;animation:pop 1s var(--ease)}#splash .brand{font-size:34px;margin-top:6px;animation:rise .9s .2s var(--ease) both}
-@keyframes pop{from{opacity:0;transform:scale(.7) rotate(-6deg)}to{opacity:1;transform:none}}
-.banner{background:var(--green);color:#fff;font-size:13px;line-height:1.4;padding:11px 14px;border-radius:10px;text-align:center;box-shadow:0 6px 14px #1d5c1d33}
-.hello{display:flex;align-items:center;gap:10px;margin-bottom:16px}
-.avatar{width:36px;height:36px;border-radius:50%;background:#efe3f7;display:grid;place-items:center;color:#9a6bbd}
-.hello b{font-size:13px;font-weight:600;display:block}.hello span{font-size:12px;color:#9a6bbd}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:20px 0 26px}
-.tile{height:62px;border-radius:14px;background:var(--gray);display:grid;place-items:center;color:var(--teal);cursor:pointer;transition:transform .25s var(--ease),background .25s}
-.tile:hover{transform:translateY(-4px);background:#dfe9e2}.tile:active{transform:scale(.94)}
-.remind{background:var(--gray);border-radius:16px;padding:16px 16px 22px;text-align:center}
-.remind .t{background:var(--green);color:#fff;border-radius:10px;padding:9px;font-weight:500;font-size:14px}
-.arab{font-family:Amiri,serif;font-size:24px;direction:rtl;line-height:1.7;margin-top:22px}
-.latin{font-size:12px;font-weight:600;margin-top:6px}.tr{font-size:12px;margin-top:8px;color:#333}
-.skel{background:linear-gradient(90deg,#ddd,#efefef,#ddd);background-size:200%;animation:sh 1.2s infinite;border-radius:6px;height:14px;margin:10px auto;width:70%}
-@keyframes sh{to{background-position:-200%}}
-/* nav */
-.nav{position:absolute;bottom:0;left:0;right:0;height:calc(84px + env(safe-area-inset-bottom,0px));padding:0 max(18px,calc((100% - var(--col))/2 + 18px)) calc(14px + env(safe-area-inset-bottom,0px));background:#fffffff2;backdrop-filter:blur(8px);display:flex;justify-content:space-around;align-items:center;z-index:20;transform:translateY(100%);transition:transform .5s var(--ease)}
-.nav.show{transform:none}
-.nav button{border:0;background:none;color:#222;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;cursor:pointer;opacity:.55;transition:all .25s var(--ease);position:relative}
-.nav button.on{opacity:1;transform:translateY(-3px)}
-.nav button.on::after{content:"";position:absolute;bottom:2px;width:5px;height:5px;border-radius:50%;background:var(--green)}
-.top{display:flex;align-items:center;gap:6px;color:var(--green);font-weight:500;font-size:14px;margin-bottom:14px;cursor:pointer}
-.preview{height:310px;border-radius:16px;background:var(--gray);display:grid;place-items:center;overflow:hidden;color:#888;font-size:13px;text-align:center;transition:all .3s}
-.preview img{width:100%;height:100%;object-fit:contain;animation:rise .5s both}
-.preview video{width:100%;height:100%;object-fit:cover}
-#k_prev{position:relative}
-.swap{position:absolute;top:10px;right:10px;width:38px;height:38px;border-radius:50%;border:0;background:#0007;color:#fff;display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(4px);transition:transform .25s var(--ease)}
-.swap:hover{transform:rotate(90deg)}.swap:active{transform:scale(.9)}
-.pw{position:relative}.field .pw input{padding-right:46px}
-.eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;background:none;border-radius:50%;color:#6d7d6d;display:grid;place-items:center;cursor:pointer;transition:color .2s,background .2s}
-.eye:hover{color:var(--green);background:#2f7a2f14}.eye svg{width:20px;height:20px}
-.rules{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font-size:11.5px;color:#8a8a8a}
-.rules span{display:flex;align-items:center;gap:4px;transition:color .2s}
-.rules span::before{content:"○"}.rules span.ok{color:var(--green)}.rules span.ok::before{content:"✓"}
-.actions{display:flex;justify-content:center;gap:18px;margin-top:18px}
-.circle{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:var(--ink);transition:transform .25s var(--ease)}
-.circle:hover{transform:scale(1.08)}.circle:active{transform:scale(.92)}
-.circle.alt{background:var(--gray)}.circle input{display:none}
-/* list */
-.item{display:flex;gap:12px;background:#f6f6f6;border-radius:14px;padding:10px;margin-top:12px;cursor:pointer;transition:transform .2s var(--ease)}
-.item:hover{transform:translateX(4px)}
-.item img{width:58px;height:58px;border-radius:10px;object-fit:cover}
-.item .arab{font-size:18px;margin:0;text-align:right}.item small{color:#777;font-size:11px}
-.score{display:inline-block;background:var(--green);color:#fff;border-radius:999px;font-size:11px;padding:2px 9px;margin-left:6px}
-.empty{text-align:center;color:#888;margin-top:60px;font-size:14px}
-/* label fitur & tombol galeri/pindai */
-.cell{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:10.5px;font-weight:600;text-align:center;line-height:1.2}
-.cell .tile{width:100%}
-.act{display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;font-size:12px;font-weight:600}
-.act input{display:none}
-/* pilih dari galeri */
-#galeri{padding-bottom:170px}
-.gal{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
-.gtile{aspect-ratio:1;border-radius:12px;background:var(--gray);display:grid;place-items:center;color:var(--ink);cursor:pointer;position:relative;overflow:hidden;border:2px solid transparent;transition:transform .2s var(--ease),border-color .2s}
-.gtile:active{transform:scale(.95)}.gtile input{display:none}
-.gtile.ph{background:#f1ead9}.gtile.ph img{width:100%;height:100%;object-fit:cover}
-.gtile.sel{border-color:var(--green2)}
-.chk{position:absolute;top:5px;right:5px;width:20px;height:20px;border-radius:50%;background:var(--green);color:#fff;display:none;place-items:center}
-.gtile.sel .chk{display:grid}
-.selbar{position:absolute;left:max(20px,calc((100% - var(--col))/2 + 20px));right:max(20px,calc((100% - var(--col))/2 + 20px));bottom:calc(98px + env(safe-area-inset-bottom,0px));z-index:21;background:var(--teal);color:#fff;border-radius:16px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 10px 24px #0004;opacity:0;visibility:hidden;transform:translateY(16px);transition:.4s var(--ease)}
-.selbar.show{opacity:1;visibility:visible;transform:none}
-.selbar b{display:block;font-size:13px;font-weight:600}.selbar small{font-size:11px;opacity:.8}
-.pill{display:flex;align-items:center;gap:8px;background:var(--beige);color:#2b2112;border:0;border-radius:999px;padding:9px 16px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:transform .2s var(--ease)}
-.pill:active{transform:scale(.95)}.pill[disabled]{opacity:.7;pointer-events:none}
-.pill .spin{border-color:#2b211255;border-top-color:#2b2112}.pill.load .spin{display:block}
-/* hasil koreksi */
-.rimg{height:170px;border-radius:14px;background:var(--gray);display:grid;place-items:center;overflow:hidden}
-.rimg img{width:100%;height:100%;object-fit:contain}
-.rcard{display:flex;align-items:center;gap:14px;background:#fdf8ec;border-radius:14px;padding:12px 14px;margin-top:14px;box-shadow:0 4px 12px #0000000d}
-.ring{--p:0;width:58px;height:58px;border-radius:50%;flex:none;display:grid;place-items:center;position:relative;background:conic-gradient(var(--green2) calc(var(--p)*1%),#e6e0d0 0)}
-.ring::before{content:"";position:absolute;inset:6px;background:#fdf8ec;border-radius:50%}
-.ring span{position:relative;font-weight:600;font-size:16px}
-.rcard b{display:block;font-size:14px;font-weight:600}.rcard small{font-size:12px;color:#555}
-.rhead{color:var(--green);font-weight:500;font-size:13px;margin:18px 2px 8px}
-.mcard{background:#fdf8ec;border-radius:14px;padding:12px 14px;margin-bottom:10px}
-.mrow{display:flex;align-items:center;justify-content:center;gap:12px;direction:rtl;font-family:Amiri,serif;font-size:22px;line-height:1.6}
-.mrow .bad{color:#c0392b;text-decoration:line-through}.mrow .ok{color:var(--green);font-weight:700}
-.mcard p{font-size:12px;color:#555;margin-top:6px;line-height:1.45}
-.cat{display:inline-block;margin-top:6px;font-size:10.5px;color:var(--green);background:#e6efe6;border-radius:999px;padding:2px 9px}
-.note{font-size:12.5px;color:#555;margin-top:14px;line-height:1.5}
-/* laporan peningkatan */
-.scorecard{background:#5c8a7f;color:#fff;border-radius:14px;padding:12px 16px;margin-top:16px}
-.scorecard small{font-size:12px;opacity:.9}.scorecard b{display:block;font-size:28px;font-weight:600;line-height:1.2}
-.chart{display:flex;align-items:flex-end;justify-content:space-around;gap:16px;height:230px;margin-top:22px;padding:0 6px}
-.bar{--s:0;flex:1;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
-.bar em{font-style:normal;font-size:11px;color:#444;margin-bottom:4px}
-.bar i{display:block;width:100%;max-width:48px;background:#5c8a7f;border-radius:6px 6px 0 0;height:calc((100% - 56px)*var(--s));transition:height .9s var(--ease)}
-.bar span{margin-top:6px;height:30px;font-size:10.5px;font-weight:600;line-height:1.2;text-align:center}
-/* toast */
-.toast{position:absolute;top:56px;left:50%;transform:translate(-50%,-30px);background:#222;color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;z-index:60;opacity:0;transition:.4s var(--ease);max-width:90%;text-align:center}
-.toast.show{opacity:1;transform:translate(-50%,0)}.toast.bad{background:#b3261e}
-.card{background:var(--gray);border-radius:16px;padding:18px;line-height:1.7;font-size:14px}
-.notch,.status{display:none}
-@media(min-width:1024px){:root{--col:640px}}
-/* pilihan Pengguna / Admin */
-.seg{display:flex}
-.seg button{flex:1;height:36px;border:1.2px solid var(--green2);background:#fff;color:var(--green);font:inherit;font-size:13px;cursor:pointer;transition:background .2s,font-weight .2s}
-.seg button:first-child{border-radius:8px 0 0 8px;border-right-width:.6px}.seg button:last-child{border-radius:0 8px 8px 0;border-left-width:.6px}
-.seg button.on{background:#d6d6d6;font-weight:600}
-/* kelas video */
-.vtop{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}.vtop .top{margin-bottom:0}
-.addv{border:0;background:var(--green2);color:#fff;font:inherit;font-size:12px;font-weight:500;border-radius:6px;padding:8px 14px;cursor:pointer;transition:transform .2s var(--ease),background .2s}
-.addv:hover{background:var(--green)}.addv:active{transform:scale(.95)}
-.btn.g{background:var(--green2);border-radius:8px;box-shadow:0 6px 16px #2f7a2f33}
-.drop{height:190px;border-radius:12px;background:var(--gray);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:12px}
-.drop .pick{background:var(--green2);color:#fff;border-radius:999px;padding:9px 22px;font-size:13px;font-weight:600;cursor:pointer;transition:transform .2s var(--ease)}.drop .pick:active{transform:scale(.95)}
-.drop input{display:none}.drop small{font-size:11px;color:#777;word-break:break-all}
-.vgrid{display:grid;grid-template-columns:1fr;gap:18px}
-@media(min-width:700px){.vgrid{grid-template-columns:repeat(2,1fr)}}
-.vcard{cursor:pointer;transition:transform .25s var(--ease)}.vcard:hover{transform:translateY(-3px)}
-.vthumb{position:relative;aspect-ratio:16/9;border-radius:10px;background:#2a2a2a;overflow:hidden}
-.vthumb video,.vthumb img{width:100%;height:100%;object-fit:cover;display:block}
-.vplay{position:absolute;inset:0;display:grid;place-items:center;color:#fff}
-.vplay i{width:46px;height:46px;border-radius:50%;background:#0008;display:grid;place-items:center;backdrop-filter:blur(3px)}
-.vt{font-size:14px;font-weight:500;margin-top:8px}.vs{font-size:11px;color:#777;margin-top:2px}
-.vplayer{position:absolute;inset:0;z-index:50;background:#000000e6;display:none;flex-direction:column;align-items:center;justify-content:center;padding:20px}
-.vplayer.show{display:flex}.vbox{width:min(100%,900px)}
-.vbox video,.vbox iframe{display:block;width:100%;aspect-ratio:16/9;max-height:72vh;background:#000;border:0;border-radius:10px}
-.vname{color:#fff;font-size:14px;font-weight:500;margin-top:12px;width:min(100%,900px)}
-.vclose{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:16px;width:40px;height:40px;border-radius:50%;border:0;background:#fff2;color:#fff;display:grid;place-items:center;cursor:pointer}
-/* hapus & cari video */
-.vdel{position:absolute;top:8px;right:8px;width:34px;height:34px;border-radius:50%;border:0;background:#0009;color:#fff;display:grid;place-items:center;cursor:pointer;z-index:2;transition:background .2s,transform .2s var(--ease)}
-.vdel:hover{background:#b3261e}.vdel:active{transform:scale(.9)}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>QalaMu — Asisten Koreksi Tulisan Bahasa Arab Berbasis AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Inter:wght@400;500;600;700&family=Jost:wght@500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cream: '#FAF7F2',
+            sand: '#F2ECE1',
+            tealbrand: {
+              50: '#EAF7F4',
+              100: '#D0EFE8',
+              500: '#1E9B87',
+              600: '#178270',
+              700: '#12695B',
+              800: '#0E5247',
+            },
+            amberbrand: {
+              100: '#FEF3DC',
+              400: '#F7C25E',
+              500: '#F2B138',
+              600: '#D9941E',
+            },
+            navy: '#1B2234',
+          },
+          fontFamily: {
+            sans: ['Inter', 'Jost', 'system-ui', 'sans-serif'],
+            display: ['Jost', 'Inter', 'sans-serif'],
+            arabic: ['Amiri', 'serif'],
+          },
+          boxShadow: {
+            soft: '0 10px 35px -15px rgba(27, 34, 52, 0.09)',
+            card: '0 4px 20px -6px rgba(27, 34, 52, 0.06)',
+          }
+        }
+      }
+    };
+  </script>
 </head>
-<body>
-<div class="phone">
-  <div class="notch"></div>
-  <div class="status"><span>9:41</span><span></span></div>
-  <div class="toast" id="toast"></div>
+<body class="bg-cream text-navy font-sans antialiased selection:bg-tealbrand-100 selection:text-tealbrand-800">
 
-  <section class="screen active" id="splash">
-    <svg viewBox="0 0 100 110" fill="none" stroke="#d8bf99" stroke-width="5" stroke-linecap="round">
-      <rect x="8" y="6" width="84" height="84" rx="42"/><rect x="18" y="16" width="64" height="64" rx="32"/><rect x="28" y="26" width="44" height="44" rx="22"/>
-      <path d="M62 66l24 30M52 70l24 30"/></svg>
-    <div class="brand">QalaMu</div>
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 px-5 py-3 rounded-2xl text-sm font-medium text-white bg-navy shadow-xl opacity-0 translate-y-4 pointer-events-none transition-all duration-300 max-w-xs"></div>
+
+  <!-- Auth / Mulai Belajar Modal -->
+  <div id="auth_modal" onclick="if(event.target===this)closeAuthModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-navy/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-[#EAE3D5] relative">
+      <button type="button" onclick="closeAuthModal()" aria-label="Tutup modal" class="absolute top-4 right-4 w-9 h-9 rounded-full hover:bg-cream text-slate-400 hover:text-navy flex items-center justify-center transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-tealbrand-50 text-tealbrand-700 text-xs font-semibold mb-3">
+        Mulai Bersama QalaMu
+      </div>
+      <h3 class="font-display text-2xl font-bold text-navy">Ahlan Wasahlan!</h3>
+      <p class="text-xs text-slate-500 mt-1">Masuk atau buat akun untuk menyimpan riwayat koreksi dan laporan belajarmu.</p>
+      <form onsubmit="submitAuthModal(event)" class="mt-5 space-y-3.5">
+        <div>
+          <label for="m_email" class="block text-xs font-semibold text-slate-700 mb-1">Email</label>
+          <input id="m_email" type="email" required placeholder="nama@email.com"
+            class="w-full h-11 px-4 rounded-xl border border-[#DFD8C8] bg-cream/40 text-sm focus:outline-none focus:bg-white focus:border-tealbrand-500 focus:ring-4 focus:ring-tealbrand-500/15 transition">
+        </div>
+        <div>
+          <label for="m_pass" class="block text-xs font-semibold text-slate-700 mb-1">Kata Sandi</label>
+          <input id="m_pass" type="password" required minlength="8" placeholder="Minimal 8 karakter"
+            class="w-full h-11 px-4 rounded-xl border border-[#DFD8C8] bg-cream/40 text-sm focus:outline-none focus:bg-white focus:border-tealbrand-500 focus:ring-4 focus:ring-tealbrand-500/15 transition">
+        </div>
+        <button type="submit" class="w-full h-11 rounded-xl bg-tealbrand-500 hover:bg-tealbrand-600 text-white text-sm font-semibold shadow-md shadow-tealbrand-500/20 transition">
+          Masuk ke Aplikasi QalaMu
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Video Preview Modal -->
+  <div id="video_modal" onclick="if(event.target===this)closeVideoModal()" class="fixed inset-0 z-50 hidden flex-col items-center justify-center bg-navy/90 backdrop-blur-sm p-5">
+    <button type="button" onclick="closeVideoModal()" aria-label="Tutup video" class="absolute top-5 right-5 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <div id="video_frame" class="w-full max-w-3xl rounded-2xl overflow-hidden bg-black shadow-2xl"></div>
+    <p id="video_caption" class="text-white text-sm font-medium mt-3 text-center max-w-3xl"></p>
+  </div>
+
+  <!-- NAVBAR -->
+  <header class="sticky top-0 z-40 bg-cream/90 backdrop-blur-md border-b border-[#EAE3D5]/80">
+    <div class="max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
+      <a href="#beranda" class="flex items-center gap-2.5 group">
+        <span class="w-9 h-9 rounded-xl bg-tealbrand-50 border border-tealbrand-100 flex items-center justify-center">
+          <svg class="w-5 h-5" viewBox="0 0 100 110" fill="none" stroke="#1E9B87" stroke-width="7" stroke-linecap="round">
+            <rect x="10" y="8" width="80" height="80" rx="40"/>
+            <rect x="24" y="22" width="52" height="52" rx="26" stroke="#F2B138"/>
+            <path d="M60 66l22 28"/>
+          </svg>
+        </span>
+        <span class="font-display text-xl font-bold text-tealbrand-700 tracking-tight">QalaMu</span>
+      </a>
+
+      <nav class="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600">
+        <a href="#beranda" class="hover:text-tealbrand-600 transition">Beranda</a>
+        <a href="#simulasi" class="hover:text-tealbrand-600 transition">Simulasi AI</a>
+        <a href="#fitur" class="hover:text-tealbrand-600 transition">Fitur</a>
+        <a href="#video" class="hover:text-tealbrand-600 transition">Kelas Video</a>
+        <a href="#faq" class="hover:text-tealbrand-600 transition">FAQ</a>
+      </nav>
+
+      <div class="flex items-center gap-2.5">
+        <button type="button" onclick="window.location.href='/app.html'" class="px-4 py-2 rounded-xl bg-tealbrand-500 hover:bg-tealbrand-600 text-white text-xs sm:text-sm font-semibold shadow-sm shadow-tealbrand-500/25 transition">
+          Mulai Gratis
+        </button>
+        <button type="button" onclick="toggleMobileMenu()" aria-label="Menu navigasi" class="md:hidden w-9 h-9 rounded-xl bg-white border border-[#EAE3D5] text-navy flex items-center justify-center">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Dropdown -->
+    <div id="mobile_menu" class="hidden md:hidden bg-white border-b border-[#EAE3D5] px-5 py-4 space-y-2.5 text-sm font-medium text-slate-700">
+      <a href="#beranda" onclick="toggleMobileMenu()" class="block py-1 hover:text-tealbrand-600">Beranda</a>
+      <a href="#simulasi" onclick="toggleMobileMenu()" class="block py-1 hover:text-tealbrand-600">Simulasi AI</a>
+      <a href="#fitur" onclick="toggleMobileMenu()" class="block py-1 hover:text-tealbrand-600">Fitur</a>
+      <a href="#video" onclick="toggleMobileMenu()" class="block py-1 hover:text-tealbrand-600">Kelas Video</a>
+      <a href="#faq" onclick="toggleMobileMenu()" class="block py-1 hover:text-tealbrand-600">FAQ</a>
+    </div>
+  </header>
+
+  <!-- HERO SECTION -->
+  <section id="beranda" class="relative overflow-hidden pt-10 pb-16 sm:pt-14 sm:pb-24">
+    <div class="max-w-6xl mx-auto px-5 sm:px-8">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        <!-- Left Copy -->
+        <div class="lg:col-span-6">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-tealbrand-50 border border-tealbrand-100 text-tealbrand-700 text-xs font-semibold mb-5">
+            <span class="w-2 h-2 rounded-full bg-tealbrand-500"></span>
+            Platform Koreksi Tulisan Bahasa Arab Berbasis AI
+          </div>
+          <h1 class="font-display text-3xl sm:text-5xl font-bold text-navy leading-[1.15] tracking-tight">
+            Koreksi Tulisan Bahasa Arab Lebih <span class="text-tealbrand-600">Cepat &amp; Akurat</span>
+          </h1>
+          <p class="text-sm sm:text-base text-slate-600 mt-5 leading-relaxed max-w-xl">
+            Cukup foto tulisan tangan Arabmu dari kamera atau galeri. QalaMu membaca harakat, memeriksa kaidah imla', nahwu, dan sharaf, lalu menampilkan perbaikan lengkap beserta penjelasannya.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-3.5 mt-7">
+            <a href="#simulasi" class="px-6 py-3 rounded-xl bg-amberbrand-400 hover:bg-amberbrand-500 text-navy text-sm font-bold shadow-md shadow-amberbrand-400/25 transition">
+              Coba Simulasi Koreksi
+            </a>
+            <button type="button" onclick="window.location.href='/app.html'" class="px-6 py-3 rounded-xl bg-white hover:bg-sand/60 border border-[#DFD8C8] text-navy text-sm font-semibold transition">
+              Masuk ke Aplikasi →
+            </button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-4 mt-9 pt-7 border-t border-[#EAE3D5] max-w-md">
+            <div>
+              <p class="font-display text-xl sm:text-2xl font-bold text-navy">4 Aspek</p>
+              <p class="text-xs text-slate-500 mt-0.5">Harakat, Imla', Nahwu, Sharaf</p>
+            </div>
+            <div>
+              <p class="font-display text-xl sm:text-2xl font-bold text-tealbrand-600">&lt; 5 dtk</p>
+              <p class="text-xs text-slate-500 mt-0.5">Analisis Foto Instan</p>
+            </div>
+            <div>
+              <p class="font-display text-xl sm:text-2xl font-bold text-navy">100%</p>
+              <p class="text-xs text-slate-500 mt-0.5">Gratis untuk Belajar</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Visual -->
+        <div class="lg:col-span-6 relative">
+          <div class="relative rounded-3xl overflow-hidden bg-white p-3 shadow-soft border border-[#EAE3D5]">
+            <img src="/assets/hero-qalamu.jpg" alt="Ilustrasi QalaMu Pena Kaligrafi dan Arsitektur Islami" class="w-full h-auto rounded-2xl object-cover">
+            <!-- Floating Result Pill -->
+            <div class="mt-3 sm:mt-0 sm:absolute sm:bottom-6 sm:left-6 sm:right-6 bg-white/95 backdrop-blur-md rounded-2xl p-3.5 shadow-lg border border-[#EAE3D5] flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-11 h-11 rounded-xl bg-tealbrand-500 text-white font-display font-bold text-sm flex items-center justify-center shrink-0">92</span>
+                <div class="min-w-0">
+                  <p class="text-xs font-bold text-navy truncate">Hampir Sempurna · 4/5 Kata Tepat</p>
+                  <p class="font-arabic text-base text-tealbrand-700 truncate" dir="rtl">ذَهَبَ الطَّالِبُ إِلَى الْمَدْرَسَةِ</p>
+                </div>
+              </div>
+              <span class="hidden sm:inline-block px-2.5 py-1 rounded-full bg-tealbrand-50 text-tealbrand-700 text-[11px] font-semibold shrink-0">Terverifikasi AI</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   </section>
 
-  <section class="screen" id="login"><div class="stagger">
-    <div class="brand" style="--i:0;margin:20px 0 50px">QalaMu</div>
-    <div style="--i:1"><h2>Ahlan Wasahlan!</h2><div class="sub">Masuk untuk melanjutkan</div></div>
-    <div class="field" style="--i:2"><label>Masuk Sebagai</label><div class="seg" id="l_seg"><button type="button" class="on" data-r="user" onclick="pickRole('l','user')">Pengguna</button><button type="button" data-r="admin" onclick="pickRole('l','admin')">Admin</button></div></div>
-    <div class="field" style="--i:3"><label>Email</label><input id="l_email" type="email" autocomplete="email"></div>
-    <div class="field" style="--i:4"><label>Kata Sandi</label><div class="pw"><input id="l_pass" type="password" autocomplete="current-password"><button type="button" class="eye" data-i="eye" onclick="togglePw('l_pass')" aria-label="Lihat kata sandi"></button></div></div>
-    <button class="btn" style="--i:5" id="b_login" onclick="doLogin()"><i class="spin"></i>Masuk</button>
-    <button class="link" style="--i:6" onclick="go('register')">Belum memiliki akun</button></div></section>
+  <!-- INTERACTIVE SHOWCASE (Terinspirasi layout 2-kolom kartu Taqwa) -->
+  <section id="simulasi" class="py-14 sm:py-20 bg-white/60 border-y border-[#EAE3D5]">
+    <div class="max-w-6xl mx-auto px-5 sm:px-8">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-tealbrand-600">Simulasi Interaktif</span>
+          <h2 class="font-display text-2xl sm:text-3xl font-bold text-navy mt-1">Lihat Bagaimana QalaMu Mengoreksi Tulisanmu</h2>
+        </div>
+        <p class="text-sm text-slate-500 max-w-md">
+          Pilih salah satu aspek penilaian di bawah untuk melihat contoh kesalahan tulisan Arab dan saran perbaikannya secara langsung.
+        </p>
+      </div>
 
-  <section class="screen" id="register"><div class="stagger">
-    <div class="brand" style="--i:0;margin:20px 0 40px">QalaMu</div>
-    <h2 style="--i:1">Bikin Akun</h2>
-    <div class="field" style="--i:2"><label>Nama</label><input id="r_name" autocomplete="name"></div>
-    <div class="field" style="--i:3"><label>Email</label><input id="r_email" type="email"></div>
-    <div class="field" style="--i:4"><label>Kata Sandi</label><div class="pw"><input id="r_pass" type="password" autocomplete="new-password" oninput="checkPw(this.value)"><button type="button" class="eye" data-i="eye" onclick="togglePw('r_pass')" aria-label="Lihat kata sandi"></button></div>
-      <div class="rules" id="pw_rules"><span data-r="len">Min. 8 karakter</span><span data-r="up">1 huruf besar</span><span data-r="num">1 angka</span></div></div>
-    <div class="field" style="--i:5"><label>Akun Sebagai</label><div class="seg" id="r_seg"><button type="button" class="on" data-r="user" onclick="pickRole('r','user')">Pengguna</button><button type="button" data-r="admin" onclick="pickRole('r','admin')">Admin</button></div></div>
-    <div class="field" style="--i:5;display:none" id="r_code_f"><label>Kode Admin</label><input id="r_code" type="password" autocomplete="off"></div>
-    <button class="btn" style="--i:6" id="b_reg" onclick="doRegister()"><i class="spin"></i>Daftar</button>
-    <button class="link" style="--i:7" onclick="go('login')">Sudah punya akun? Masuk</button></div></section>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left Card: Interactive Correction Matrix -->
+        <div class="lg:col-span-7 bg-white rounded-3xl p-5 sm:p-6 shadow-soft border border-[#EAE3D5]">
+          <!-- Amber Top Banner -->
+          <div class="rounded-2xl bg-amberbrand-400/90 px-4 py-3 flex items-center justify-between gap-2 mb-5">
+            <span class="text-xs sm:text-sm font-bold text-navy">✨ Mode Pemeriksaan AI Multimodal</span>
+            <span id="sim_badge" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-navy text-white">Skor 92</span>
+          </div>
 
-  <section class="screen" id="profile2"><div class="stagger">
-    <div class="brand" style="--i:0;margin:20px 0 50px">QalaMu</div>
-    <div class="field" style="--i:1"><label>Nama Pengguna</label><input id="p_user"></div>
-    <div class="field" style="--i:2"><label>Jenis Kelamin</label><select id="p_gender"><option value="perempuan">Perempuan</option><option value="laki-laki">Laki-laki</option></select></div>
-    <button class="btn" style="--i:3;margin-left:0" id="b_prof" onclick="doProfile()"><i class="spin"></i>Selanjutnya</button></div></section>
+          <!-- Selectable Rows -->
+          <div id="aspect_list" class="space-y-2.5">
+            <button type="button" data-aspect="nahwu" onclick="selectAspect('nahwu')" class="aspect-row w-full flex items-center justify-between px-4 py-3.5 rounded-xl bg-tealbrand-500 text-white font-semibold text-sm transition">
+              <span>Nahwu (I'rab &amp; Huruf Jar)</span>
+              <span class="text-xs opacity-90">Aktif · Lihat contoh</span>
+            </button>
+            <button type="button" data-aspect="harakat" onclick="selectAspect('harakat')" class="aspect-row w-full flex items-center justify-between px-4 py-3.5 rounded-xl bg-cream hover:bg-sand/70 text-navy font-medium text-sm transition">
+              <span>Harakat &amp; Panjang Pendek (Mad)</span>
+              <span class="text-xs text-slate-500">Klik untuk cek</span>
+            </button>
+            <button type="button" data-aspect="imla" onclick="selectAspect('imla')" class="aspect-row w-full flex items-center justify-between px-4 py-3.5 rounded-xl bg-cream hover:bg-sand/70 text-navy font-medium text-sm transition">
+              <span>Imla' (Titik Huruf &amp; Ta Marbutah)</span>
+              <span class="text-xs text-slate-500">Klik untuk cek</span>
+            </button>
+            <button type="button" data-aspect="sharaf" onclick="selectAspect('sharaf')" class="aspect-row w-full flex items-center justify-between px-4 py-3.5 rounded-xl bg-cream hover:bg-sand/70 text-navy font-medium text-sm transition">
+              <span>Sharaf (Perubahan Bentuk Kata)</span>
+              <span class="text-xs text-slate-500">Klik untuk cek</span>
+            </button>
+          </div>
 
-  <section class="screen" id="dashboard"><div class="stagger">
-    <div class="hello" style="--i:0"><div class="avatar" data-i="user"></div><div><b>Assalamu'alaikum</b><span id="d_name">…</span></div></div>
-    <div class="banner" style="--i:1">Tulis, koreksi, dan tingkatkan kemampuan Bahasa Arab kamu bersama QalaMu!</div>
-    <div class="grid" style="--i:2">
-      <div class="cell"><div class="tile" data-i="pencil" onclick="go('koreksi')"></div>Koreksi Tulisan</div>
-      <div class="cell"><div class="tile" data-i="search" onclick="go('koreksi')"></div>Koreksi Harakat</div>
-      <div class="cell"><div class="tile" data-i="book" onclick="toast('Fitur segera hadir')"></div>Kamus</div>
-      <div class="cell"><div class="tile" data-i="edit" onclick="go('koreksi')"></div>Latihan</div>
-      <div class="cell"><div class="tile" data-i="clock" onclick="go('riwayat')"></div>Riwayat</div>
-      <div class="cell"><div class="tile" data-i="video" onclick="go('video')"></div>Kelas Video</div></div>
-    <div class="remind" style="--i:3"><div class="t">Pengingat hari ini</div>
-      <div id="d_rem"><div class="skel" style="margin-top:30px"></div><div class="skel"></div></div></div></div></section>
+          <!-- Dynamic Result Box -->
+          <div id="sim_result" class="mt-5 rounded-2xl bg-cream border border-[#EAE3D5] p-4 sm:p-5"></div>
 
-  <section class="screen" id="koreksi"><div class="stagger">
-    <div class="top" style="--i:0" onclick="go('dashboard')"><span data-i="back"></span>Koreksi tulisan</div>
-    <div class="banner" style="--i:1">Silakan foto tulisan yang akan dikoreksi!</div>
-    <div class="preview" style="--i:2;margin-top:16px" id="k_prev">Belum ada foto</div>
-    <div class="actions" style="--i:3">
-      <label class="act"><span class="circle" data-i="image"></span>Galeri<input type="file" accept="image/*" multiple onchange="addGallery(this)"></label>
-      <label class="act" onclick="pindai(event)"><span class="circle alt" data-i="camera"></span><span id="pin_t">Pindai</span><input type="file" accept="image/*" capture="environment" onchange="doCorrect(this)"></label>
-    </div></div></section>
+          <!-- Navy Bottom Bar -->
+          <div class="mt-5 rounded-2xl bg-navy text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <span class="text-xs sm:text-sm text-slate-200">Ingin koreksi foto tulisanmu sendiri?</span>
+            <button type="button" onclick="window.location.href='/app.html'" class="text-xs font-bold text-amberbrand-400 hover:underline">Buka Pemindai Kamera →</button>
+          </div>
+        </div>
 
-  <section class="screen" id="galeri"><div class="stagger">
-    <div class="top" style="--i:0" onclick="go('koreksi')"><span data-i="back"></span>Koreksi tulisan</div>
-    <div class="banner" style="--i:1">Pilih foto tulisan arab</div>
-    <div class="gal" style="--i:2" id="g_grid"></div></div></section>
+        <!-- Right Column: Daily Reminder + Quick Info Cards -->
+        <div class="lg:col-span-5 space-y-5">
+          <div class="bg-white rounded-3xl p-6 shadow-soft border border-[#EAE3D5] text-center">
+            <span class="inline-block px-3.5 py-1 rounded-full bg-tealbrand-50 text-tealbrand-700 text-xs font-semibold mb-4">Pengingat Harian QalaMu</span>
+            <div id="rem_arabic" class="font-arabic text-2xl sm:text-3xl text-navy leading-loose" dir="rtl"></div>
+            <p id="rem_latin" class="text-xs font-semibold text-tealbrand-700 mt-3"></p>
+            <p id="rem_tr" class="text-xs text-slate-500 mt-2 leading-relaxed"></p>
+            <button type="button" onclick="cycleReminder()" class="mt-5 w-full py-3 rounded-xl bg-navy hover:bg-slate-800 text-white text-xs font-semibold transition">
+              Ganti Kutipan Harian ↻
+            </button>
+          </div>
 
-  <section class="screen" id="hasil"><div class="stagger">
-    <div class="top" style="--i:0" onclick="backFromResult()"><span data-i="back"></span>Koreksi tulisan</div>
-    <div style="--i:1" id="h_body"></div></div></section>
+          <div class="bg-white rounded-3xl p-5 shadow-card border border-[#EAE3D5] space-y-3">
+            <div class="flex items-center justify-between text-xs pb-2.5 border-b border-[#F0EAE0]">
+              <span class="font-semibold text-tealbrand-700">Rutinitas Belajar</span>
+              <span class="text-slate-400">Rekomendasi</span>
+            </div>
+            <div class="flex items-center justify-between text-sm">
+              <span class="font-medium text-navy">Latihan Menulis &amp; Pindai</span>
+              <span class="font-bold text-tealbrand-600">15 Menit / Hari</span>
+            </div>
+            <div class="flex items-center justify-between text-sm">
+              <span class="font-medium text-navy">Review Riwayat &amp; Skor</span>
+              <span class="font-bold text-navy">Setiap Pekan</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 
-  <section class="screen" id="riwayat"><div class="top" style="cursor:default">Riwayat koreksi</div><div id="h_list"></div></section>
+  <!-- ALTERNATING FEATURE BLOCKS (Terinspirasi layout kanan di referensi) -->
+  <section id="fitur" class="py-16 sm:py-24">
+    <div class="max-w-6xl mx-auto px-5 sm:px-8 space-y-16 sm:space-y-20">
+      <!-- Feature 1 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+        <div class="lg:col-span-6 order-2 lg:order-1">
+          <div class="bg-white rounded-3xl p-6 shadow-soft border border-[#EAE3D5]">
+            <div class="grid grid-cols-3 gap-3">
+              <div class="rounded-2xl bg-tealbrand-50 p-4 text-center">
+                <div class="w-10 h-10 mx-auto rounded-xl bg-tealbrand-500 text-white flex items-center justify-center mb-2">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+                </div>
+                <p class="text-xs font-bold text-navy">1. Pindai</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">Kamera / Galeri</p>
+              </div>
+              <div class="rounded-2xl bg-amberbrand-100/70 p-4 text-center">
+                <div class="w-10 h-10 mx-auto rounded-xl bg-amberbrand-500 text-white flex items-center justify-center mb-2">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4-4"/></svg>
+                </div>
+                <p class="text-xs font-bold text-navy">2. Analisis</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">OCR Harakat AI</p>
+              </div>
+              <div class="rounded-2xl bg-sand/70 p-4 text-center">
+                <div class="w-10 h-10 mx-auto rounded-xl bg-navy text-white flex items-center justify-center mb-2">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12l5 5 9-10"/></svg>
+                </div>
+                <p class="text-xs font-bold text-navy">3. Perbaiki</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">Skor &amp; Saran</p>
+              </div>
+            </div>
+            <div class="mt-4 rounded-2xl bg-cream p-4 border border-[#EAE3D5] flex items-center justify-between text-xs">
+              <span class="font-medium text-slate-600">Didukung model multimodal terbaru</span>
+              <span class="font-bold text-tealbrand-700">Gemini 2.5 Flash</span>
+            </div>
+          </div>
+        </div>
+        <div class="lg:col-span-6 order-1 lg:order-2">
+          <span class="inline-block px-3 py-1 rounded-full bg-tealbrand-50 text-tealbrand-700 text-xs font-semibold mb-3">Dirancang untuk Pelajar &amp; Pengajar</span>
+          <h2 class="font-display text-2xl sm:text-3xl font-bold text-navy leading-snug">
+            Deteksi Harakat &amp; Tata Bahasa dalam Satu Kali Foto
+          </h2>
+          <p class="text-sm sm:text-base text-slate-600 mt-3.5 leading-relaxed">
+            Tidak perlu mengetik ulang di keyboard Arab. Ambil foto catatan di buku tulismu atau unggah banyak foto sekaligus lewat galeri—QalaMu otomatis menandai bagian yang perlu diperbaiki beserta alasannya.
+          </p>
+          <button type="button" onclick="window.location.href='/app.html'" class="mt-5 px-5 py-2.5 rounded-xl bg-tealbrand-50 hover:bg-tealbrand-100 text-tealbrand-700 text-xs font-bold transition">
+            Coba Koreksi Sekarang →
+          </button>
+        </div>
+      </div>
 
-  <section class="screen" id="profil"><div class="stagger">
-    <div class="top" style="--i:0" onclick="go('dashboard')"><span data-i="back"></span>Profil</div>
-    <div class="hello" style="--i:1;margin-bottom:0"><div class="avatar" data-i="user"></div><div><b id="pr_name">…</b><span>Laporan peningkatan</span></div></div>
-    <div class="scorecard" style="--i:2"><small>Skor rata-rata</small><b id="pr_avg">–</b></div>
-    <div style="--i:3" id="pr_chart"></div>
-    <button class="btn" style="--i:4" onclick="logout()">Keluar</button></div></section>
+      <!-- Feature 2 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+        <div class="lg:col-span-6">
+          <span class="inline-block px-3 py-1 rounded-full bg-amberbrand-100 text-amberbrand-600 text-xs font-semibold mb-3">Laporan Peningkatan</span>
+          <h2 class="font-display text-2xl sm:text-3xl font-bold text-navy leading-snug">
+            Pantau Perkembangan Skor di Setiap Kategori
+          </h2>
+          <p class="text-sm sm:text-base text-slate-600 mt-3.5 leading-relaxed">
+            Setiap hasil koreksi tersimpan rapi di Riwayat dan dirangkum dalam grafik skor rata-rata. Kamu bisa melihat aspek mana yang sudah kuat dan mana yang masih perlu latihan tambahan.
+          </p>
+          <button type="button" onclick="window.location.href='/app.html'" class="mt-5 px-5 py-2.5 rounded-xl bg-navy hover:bg-slate-800 text-white text-xs font-bold transition">
+            Lihat Dashboard Profil →
+          </button>
+        </div>
+        <div class="lg:col-span-6">
+          <div class="bg-white rounded-3xl p-6 shadow-soft border border-[#EAE3D5]">
+            <div class="flex items-center justify-between mb-5">
+              <div>
+                <p class="text-xs text-slate-500">Rata-rata Skor Mingguan</p>
+                <p class="font-display text-2xl font-bold text-navy">86.5 <span class="text-xs font-semibold text-tealbrand-600">+8% pekan ini</span></p>
+              </div>
+              <span class="px-3 py-1 rounded-full bg-tealbrand-50 text-tealbrand-700 text-xs font-semibold">Sangat Baik</span>
+            </div>
+            <div class="space-y-3.5">
+              <div>
+                <div class="flex justify-between text-xs font-semibold mb-1"><span>Sharaf</span><span class="text-tealbrand-700">91%</span></div>
+                <div class="h-2.5 rounded-full bg-cream overflow-hidden"><div class="h-full w-[91%] rounded-full bg-tealbrand-500"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs font-semibold mb-1"><span>Harakat</span><span class="text-tealbrand-700">88%</span></div>
+                <div class="h-2.5 rounded-full bg-cream overflow-hidden"><div class="h-full w-[88%] rounded-full bg-tealbrand-500"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs font-semibold mb-1"><span>Nahwu</span><span class="text-amberbrand-600">85%</span></div>
+                <div class="h-2.5 rounded-full bg-cream overflow-hidden"><div class="h-full w-[85%] rounded-full bg-amberbrand-400"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs font-semibold mb-1"><span>Imla'</span><span class="text-navy">82%</span></div>
+                <div class="h-2.5 rounded-full bg-cream overflow-hidden"><div class="h-full w-[82%] rounded-full bg-navy"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 
-  <section class="screen" id="video"><div class="stagger">
-    <div class="vtop" style="--i:0"><div class="top" onclick="go('dashboard')"><span data-i="back"></span>Kelas Video</div><button class="addv" id="v_add" style="display:none" onclick="go('videoadd')">+ Tambah video</button></div>
-    <div class="field" style="--i:1;margin:0 0 16px"><input id="v_q" type="search" placeholder="Cari judul video" oninput="renderVideos()"></div>
-    <div style="--i:2" id="v_list"></div></div></section>
+  <!-- KELAS VIDEO SECTION (3-Column Grid seperti "See what's new") -->
+  <section id="video" class="py-16 sm:py-20 bg-white/70 border-y border-[#EAE3D5]">
+    <div class="max-w-6xl mx-auto px-5 sm:px-8">
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-10">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-tealbrand-600">Kelas Video QalaMu</span>
+          <h2 class="font-display text-2xl sm:text-3xl font-bold text-navy mt-1">Materi Pembelajaran Terkurasi</h2>
+        </div>
+        <button type="button" onclick="window.location.href='/app.html'" class="px-4 py-2 rounded-xl bg-tealbrand-500 hover:bg-tealbrand-600 text-white text-xs font-semibold transition">
+          Lihat Semua Video
+        </button>
+      </div>
 
-  <section class="screen" id="videoadd"><div class="stagger">
-    <div class="vtop" style="--i:0"><div class="top" onclick="go('video')"><span data-i="back"></span>Kelas Video</div><button class="addv" onclick="resetVideoForm()">+ Tambah video</button></div>
-    <div class="drop" style="--i:1"><label class="pick"><span id="v_pickt">Pilih video dari galeri</span><input id="v_file" type="file" accept="video/mp4,video/quicktime,.mp4,.mov" onchange="pickVideo(this)"></label><small>MP4 atau MOV, maksimal 10 menit</small><small id="v_fname" style="color:var(--green);font-weight:600"></small></div>
-    <div class="field" style="--i:2"><label>Atau tempel tautan video</label><input id="v_link" type="url" inputmode="url" oninput="linkTyped()"></div>
-    <div class="field" style="--i:3"><label>Judul video</label><input id="v_title" maxlength="120"></div>
-    <button class="btn g" style="--i:4" id="b_vid" onclick="sendVideo()"><i class="spin"></i><span id="b_vid_t">Unggah Video</span></button></div></section>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <article onclick="openVideoModal('dQw4w9WgXcQ', 'Dasar Harakat & Panjang Pendek (Mad) dalam Tulisan Arab')" class="group bg-white rounded-3xl overflow-hidden border border-[#EAE3D5] shadow-card cursor-pointer hover:-translate-y-1 transition">
+          <div class="relative aspect-video bg-gradient-to-br from-tealbrand-700 to-navy flex items-center justify-center p-6">
+            <span class="font-arabic text-3xl text-white/90" dir="rtl">الْحَرَكَاتُ وَالْمَدُّ</span>
+            <span class="absolute bottom-3 right-3 w-10 h-10 rounded-full bg-amberbrand-400 text-navy flex items-center justify-center shadow-lg group-hover:scale-110 transition">
+              <svg class="w-4 h-4 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            </span>
+          </div>
+          <div class="p-5">
+            <span class="text-[11px] font-semibold text-tealbrand-600">Tingkat Pemula</span>
+            <h3 class="font-display text-base font-bold text-navy mt-1 leading-snug">Dasar Harakat &amp; Panjang Pendek (Mad)</h3>
+            <p class="text-xs text-slate-500 mt-2 leading-relaxed">Pahami peletakan fathah, kasrah, dhammah, dan sukun agar tulisan mudah dibaca.</p>
+          </div>
+        </article>
 
-  <nav class="nav" id="nav">
-    <button data-s="dashboard" data-i="home" onclick="go('dashboard')"></button>
-    <button data-s="koreksi" data-i="scan" onclick="go('koreksi')"></button>
-    <button data-s="riwayat" data-i="clock" onclick="go('riwayat')"></button>
-    <button data-s="profil" data-i="user" onclick="go('profil')"></button>
-  </nav>
+        <article onclick="openVideoModal('aqz-KE-bpKQ', 'Membedakan Hamzah Washal dan Hamzah Qatha\'')" class="group bg-white rounded-3xl overflow-hidden border border-[#EAE3D5] shadow-card cursor-pointer hover:-translate-y-1 transition">
+          <div class="relative aspect-video bg-gradient-to-br from-navy to-tealbrand-800 flex items-center justify-center p-6">
+            <span class="font-arabic text-3xl text-amberbrand-400" dir="rtl">هَمْزَةُ الْوَصْلِ</span>
+            <span class="absolute bottom-3 right-3 w-10 h-10 rounded-full bg-amberbrand-400 text-navy flex items-center justify-center shadow-lg group-hover:scale-110 transition">
+              <svg class="w-4 h-4 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            </span>
+          </div>
+          <div class="p-5">
+            <span class="text-[11px] font-semibold text-amberbrand-600">Kaidah Imla'</span>
+            <h3 class="font-display text-base font-bold text-navy mt-1 leading-snug">Hamzah Washal vs Hamzah Qatha'</h3>
+            <p class="text-xs text-slate-500 mt-2 leading-relaxed">Trik praktis membedakan penulisan hamzah di awal kata benda dan kata kerja.</p>
+          </div>
+        </article>
 
-  <div class="vplayer" id="vplayer" onclick="if(event.target===this)closeVideo()"><button class="vclose" onclick="closeVideo()" aria-label="Tutup"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="vbox" id="vbox"></div><div class="vname" id="vname"></div></div>
+        <article onclick="openVideoModal('M7lc1UVf-VE', 'Latihan Imla\' Kalimat Sehari-hari & Nahwu Dasar')" class="group bg-white rounded-3xl overflow-hidden border border-[#EAE3D5] shadow-card cursor-pointer hover:-translate-y-1 transition">
+          <div class="relative aspect-video bg-gradient-to-br from-tealbrand-600 to-tealbrand-800 flex items-center justify-center p-6">
+            <span class="font-arabic text-3xl text-white/95" dir="rtl">الْإِمْلَاءُ الْيَوْمِيُّ</span>
+            <span class="absolute bottom-3 right-3 w-10 h-10 rounded-full bg-amberbrand-400 text-navy flex items-center justify-center shadow-lg group-hover:scale-110 transition">
+              <svg class="w-4 h-4 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            </span>
+          </div>
+          <div class="p-5">
+            <span class="text-[11px] font-semibold text-tealbrand-600">Praktik Langsung</span>
+            <h3 class="font-display text-base font-bold text-navy mt-1 leading-snug">Latihan Imla' Kalimat Sehari-hari</h3>
+            <p class="text-xs text-slate-500 mt-2 leading-relaxed">Latihan dikte kalimat pendek dan pengecekan harakat akhir sesuai kaidah nahwu.</p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
 
-  <div class="selbar" id="selbar"><div><b id="sb_t">1 foto dipilih</b><small>Tulisan terbaca jelas</small></div>
-    <button class="pill" id="b_gal" onclick="correctSelected()"><i class="spin"></i>Koreksi Tulisan</button></div>
-</div>
+  <!-- FAQ ACCORDION -->
+  <section id="faq" class="py-16 sm:py-20">
+    <div class="max-w-3xl mx-auto px-5 sm:px-8">
+      <div class="text-center mb-10">
+        <span class="text-xs font-bold uppercase tracking-wider text-tealbrand-600">Pertanyaan Umum</span>
+        <h2 class="font-display text-2xl sm:text-3xl font-bold text-navy mt-1">Yang Sering Ditanyakan tentang QalaMu</h2>
+      </div>
+      <div id="faq_list" class="space-y-3"></div>
+    </div>
+  </section>
+
+  <!-- FINAL CTA BANNER -->
+  <section class="pb-16 sm:pb-24 px-5 sm:px-8">
+    <div class="max-w-5xl mx-auto rounded-3xl bg-navy text-white p-8 sm:p-12 shadow-soft relative overflow-hidden">
+      <div class="absolute -right-10 -top-10 w-52 h-52 rounded-full bg-tealbrand-500/20"></div>
+      <div class="absolute right-16 -bottom-16 w-40 h-40 rounded-full bg-amberbrand-400/15"></div>
+      <div class="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+        <div class="max-w-xl">
+          <h2 class="font-display text-2xl sm:text-3xl font-bold leading-snug">
+            Mulai tingkatkan kualitas tulisan Bahasa Arabmu hari ini.
+          </h2>
+          <p class="text-sm text-slate-300 mt-2.5 leading-relaxed">
+            Daftar gratis dalam hitungan detik, unggah foto tulisan tanganmu, dan dapatkan evaluasi lengkap dari QalaMu.
+          </p>
+        </div>
+        <button type="button" onclick="window.location.href='/app.html'" class="px-7 py-3.5 rounded-xl bg-amberbrand-400 hover:bg-amberbrand-500 text-navy text-sm font-bold shadow-lg shrink-0 transition">
+          Mulai Belajar Gratis
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer class="bg-white border-t border-[#EAE3D5] py-12">
+    <div class="max-w-6xl mx-auto px-5 sm:px-8 grid grid-cols-2 md:grid-cols-4 gap-8 text-sm">
+      <div class="col-span-2 md:col-span-1">
+        <div class="font-display text-xl font-bold text-tealbrand-700">QalaMu</div>
+        <p class="text-xs text-slate-500 mt-2.5 leading-relaxed">
+          Asisten koreksi tulisan tangan Bahasa Arab berbasis AI untuk membantu pelajar, santri, dan siswa belajar lebih percaya diri.
+        </p>
+      </div>
+      <div>
+        <h4 class="font-display font-bold text-navy mb-3">Navigasi</h4>
+        <ul class="space-y-2 text-xs text-slate-500">
+          <li><a href="#beranda" class="hover:text-tealbrand-600">Beranda</a></li>
+          <li><a href="#simulasi" class="hover:text-tealbrand-600">Simulasi AI</a></li>
+          <li><a href="#fitur" class="hover:text-tealbrand-600">Fitur Utama</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4 class="font-display font-bold text-navy mb-3">Pembelajaran</h4>
+        <ul class="space-y-2 text-xs text-slate-500">
+          <li><a href="#video" class="hover:text-tealbrand-600">Kelas Video</a></li>
+          <li><a href="#simulasi" class="hover:text-tealbrand-600">Pengingat Harian</a></li>
+          <li><a href="#faq" class="hover:text-tealbrand-600">Panduan &amp; FAQ</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4 class="font-display font-bold text-navy mb-3">Akses Cepat</h4>
+        <button type="button" onclick="window.location.href='/app.html'" class="text-xs font-semibold text-tealbrand-600 hover:underline">Masuk / Daftar Akun →</button>
+        <p class="text-[11px] text-slate-400 mt-4">© 2026 QalaMu. Dibuat dengan Tailwind CSS.</p>
+      </div>
+    </div>
+  </footer>
 
 <script>
-const $=id=>document.getElementById(id);
-const P={home:'<path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/>',
-scan:'<path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M4 12h16"/>',
-clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
-pencil:'<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>',
-search:'<circle cx="11" cy="11" r="6"/><path d="M20 20l-4-4M9 11h4"/>',
-book:'<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3zM8 8h7M8 12h7"/>',
-edit:'<path d="M4 20h16M6 16l1-4 9-9 3 3-9 9z"/>',
-image:'<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.5"/><path d="M4 18l5-5 4 4 3-3 4 4"/>',
-camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
-back:'<path d="M15 5l-7 7 7 7"/>',
-check:'<path d="M5 12l5 5 9-10"/>',
-flip:'<path d="M20 12a8 8 0 01-14 5.3M4 12A8 8 0 0118 6.7M18 3v4h-4M6 21v-4h4"/>',
-eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
-video:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4-2.5z"/>',
-trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 001 1h8a1 1 0 001-1l1-12M9 7V4h6v3"/>',
-eyeoff:'<path d="M3 3l18 18M10.6 5.1A9.7 9.7 0 0112 5c6.4 0 10 7 10 7a17 17 0 01-3.2 4M6.6 6.6A16.6 16.6 0 002 12s3.6 7 10 7c1.7 0 3.2-.4 4.5-1M9.9 9.9a3 3 0 004.2 4.2"/>'};
-const ico=(s,z=24)=>`<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${P[s]}</svg>`;
-document.querySelectorAll('[data-i]').forEach(e=>{const s=e.dataset.i,z=e.classList.contains('tile')?26:(e.classList.contains('avatar')?20:24);
-e.insertAdjacentHTML('afterbegin',ico(s,z))});
+const $ = id => document.getElementById(id);
 
-let token=localStorage.getItem('qm_token'),tt,myRole=null,loginRole='user',regRole='user';
-function toast(m,bad){const t=$('toast');t.textContent=m;t.className='toast show'+(bad?' bad':'');clearTimeout(tt);tt=setTimeout(()=>t.className='toast',2800)}
-async function api(path,o={}){o.headers=Object.assign({},o.headers,token?{Authorization:'Bearer '+token}:{});
- if(o.body&&!(o.body instanceof FormData)){o.headers['Content-Type']='application/json';o.body=JSON.stringify(o.body)}
- const r=await fetch(path,o),d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.message||'Terjadi kesalahan');return d}
-async function busy(id,fn){const b=$(id);b.classList.add('load');b.disabled=true;try{await fn()}catch(e){toast(e.message,1)}finally{b.classList.remove('load');b.disabled=false}}
-function go(s){closeVideo();if(s!=='koreksi'&&camStream){stopCam();resetPin()}
- document.querySelectorAll('.screen').forEach(e=>e.classList.remove('active'));$(s).classList.add('active');
- $(s).scrollTop=0;$('nav').classList.toggle('show',['dashboard','koreksi','galeri','hasil','riwayat','profil','video','videoadd'].includes(s));
- const navKey=({galeri:'koreksi',hasil:'koreksi',video:'dashboard',videoadd:'dashboard'})[s]||s;
- document.querySelectorAll('#nav button').forEach(n=>n.classList.toggle('on',n.dataset.s===navKey));
- $('selbar').classList.remove('show');
- if(s==='login'||s==='register')['l_pass','r_pass'].forEach(id=>togglePw(id,true));
- if(s==='dashboard')loadDashboard();if(s==='riwayat')loadHistory();if(s==='profil')loadProfile();if(s==='galeri')renderGallery();if(s==='video')loadVideos();if(s==='videoadd')resetVideoForm()}
-function checkPw(v){const r={len:v.length>=8,up:/[A-Z]/.test(v),num:/[0-9]/.test(v)};
- document.querySelectorAll('#pw_rules span').forEach(s=>s.classList.toggle('ok',r[s.dataset.r]))}
-function togglePw(id,hide){const i=$(id),b=i.nextElementSibling,show=hide?false:i.type==='password';
- i.type=show?'text':'password';b.innerHTML=ico(show?'eyeoff':'eye',20);b.setAttribute('aria-label',show?'Sembunyikan kata sandi':'Lihat kata sandi')}
-const esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-const save=d=>{token=d.token;localStorage.setItem('qm_token',token)};
-const doLogin=()=>busy('b_login',async()=>{const d=await api('/api/auth/login',{method:'POST',body:{email:$('l_email').value,password:$('l_pass').value,role:loginRole}});save(d);myRole=d.user.role;go(d.user.profile_complete?'dashboard':'profile2')});
-const doRegister=()=>busy('b_reg',async()=>{const d=await api('/api/auth/register',{method:'POST',body:{name:$('r_name').value,email:$('r_email').value,password:$('r_pass').value,role:regRole,admin_code:regRole==='admin'?$('r_code').value:undefined}});save(d);myRole=d.user.role;go(myRole==='admin'?'dashboard':'profile2')});
-const doProfile=()=>busy('b_prof',async()=>{await api('/api/profile',{method:'PUT',body:{username:$('p_user').value,gender:$('p_gender').value}});toast('Profil tersimpan');go('dashboard')});
-async function loadDashboard(){try{const m=await api('/api/me');myRole=m.role;$('d_name').textContent=(m.username||m.name)+(m.role==='admin'?' · Admin':'');const r=await api('/api/reminder/today');
- $('d_rem').innerHTML=`<div class="arab">${esc(r.arabic)}</div><div class="latin">${esc(r.latin)}</div><div class="tr">"${esc(r.translation)}"</div>`}catch{logout()}}
-let gallery=[],gSel=-1,resultFrom='koreksi',histCache=[];
-const verdict=n=>n>=95?'Sempurna':n>=75?'Hampir sempurna':n>=50?'Cukup baik':'Perlu banyak latihan';
-function renderResult(r){
- const m=r.mistakes||[],hasW=Number.isFinite(r.total_words)&&Number.isFinite(r.correct_words);
- $('h_body').innerHTML=`<div class="rimg"><img data-src="${r.image_url}" alt=""></div>
- <div class="rcard"><div class="ring" style="--p:${Number(r.score)||0}"><span>${esc(r.score)}</span></div>
- <div><b>${verdict(Number(r.score)||0)}</b>${hasW?`<small>${esc(r.correct_words)} dari ${esc(r.total_words)} kata sudah tepat</small>`:''}</div></div>`
- +(m.length?`<div class="rhead">Perlu diperbaiki (${m.length})</div>`+m.map(x=>`<div class="mcard"><div class="mrow"><span class="bad">${esc(x.wrong)}</span><span>←</span><span class="ok">${esc(x.correct)}</span></div><p>${esc(x.explanation)}</p><span class="cat">${esc(x.category)}</span></div>`).join(''):(hasW?'<div class="rhead">Semua kata sudah tepat.</div>':''))
- +(r.feedback?`<p class="note">${esc(r.feedback)}</p>`:'')}
-function showResult(r,from){resultFrom=from||'koreksi';renderResult(r);go('hasil');loadImgs($('h_body'))}
-const backFromResult=()=>go(resultFrom==='riwayat'?'riwayat':'koreksi');
-let camStream=null,camFallback=false;
-function resetPin(){$('pin_t').textContent='Pindai';if($('k_vid'))$('k_prev').textContent='Belum ada foto'}
-function stopCam(){if(camStream)camStream.getTracks().forEach(t=>t.stop());camStream=null}
-let camFacing='environment';
-const openStream=f=>navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:f}},audio:false});
-async function startCam(){
- try{camStream=await openStream(camFacing)}
- catch{camFallback=true;toast('Kamera tidak bisa dibuka. Ketuk Pindai sekali lagi untuk memakai kamera bawaan.',1);return}
- await showCam()}
-async function showCam(){
- $('k_prev').innerHTML='<video id="k_vid" autoplay playsinline muted></video>';$('k_vid').srcObject=camStream;
- $('k_vid').style.transform=camFacing==='user'?'scaleX(-1)':'';$('pin_t').textContent='Ambil foto';
- // tombol ganti kamera hanya muncul bila perangkat punya lebih dari satu kamera
- try{const n=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput').length;
-  if(n>1&&$('k_vid'))$('k_prev').insertAdjacentHTML('beforeend',`<button class="swap" title="Ganti kamera" onclick="switchCam()">${ico('flip',20)}</button>`)}catch{}}
-async function switchCam(){
- const next=camFacing==='environment'?'user':'environment';stopCam();
- try{camStream=await openStream(next);camFacing=next}
- catch{toast('Tidak bisa berpindah kamera',1);try{camStream=await openStream(camFacing)}catch{resetPin();return}}
- await showCam()}
-function shot(){const v=$('k_vid');if(!v||!v.videoWidth)return;
- const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
- c.toBlob(async b=>{stopCam();resetPin();if(!b)return toast('Gagal mengambil foto',1);toast('Memeriksa tulisan…');
-  try{showResult(await runCorrection(new File([b],'scan.jpg',{type:'image/jpeg'})),'koreksi')}catch(e){toast(e.message,1)}},'image/jpeg',.92)}
-// Pindai: buka kamera langsung (perlu HTTPS atau localhost); bila tidak tersedia, pakai input file bawaan
-function pindai(e){
- if(camStream){e.preventDefault();return shot()}
- if(camFallback||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.isSecureContext)return;
- e.preventDefault();startCam()}
-async function runCorrection(file){$('k_prev').innerHTML=`<img src="${URL.createObjectURL(file)}">`;
- const fd=new FormData();fd.append('image',file);return api('/api/corrections',{method:'POST',body:fd})}
-async function doCorrect(inp){const f=inp.files[0];if(!f)return;toast('Memeriksa tulisan…');
- try{showResult(await runCorrection(f),'koreksi')}catch(e){toast(e.message,1)}inp.value=''}
-function renderGallery(){
- $('g_grid').innerHTML=`<label class="gtile">${ico('camera',26)}<input type="file" accept="image/*" capture="environment" onchange="addGallery(this)"></label>`
- +`<label class="gtile">${ico('image',26)}<input type="file" accept="image/*" multiple onchange="addGallery(this)"></label>`
- +gallery.map((g,i)=>`<div class="gtile ph${i===gSel?' sel':''}" onclick="selGallery(${i})"><img src="${g.url}" alt=""><i class="chk">${ico('check',13)}</i></div>`).join('');
- $('sb_t').textContent='1 foto dipilih';
- $('selbar').classList.toggle('show',gSel>=0&&$('galeri').classList.contains('active'))}
-function addGallery(inp){const fs=[...inp.files].filter(f=>f.type.startsWith('image/'));inp.value='';if(!fs.length)return;
- fs.forEach(f=>gallery.push({file:f,url:URL.createObjectURL(f)}));gSel=gallery.length-1;go('galeri')}
-function selGallery(i){gSel=gSel===i?-1:i;renderGallery()}
-const correctSelected=()=>busy('b_gal',async()=>{const g=gallery[gSel];if(!g)return;toast('Memeriksa tulisan…');showResult(await runCorrection(g.file),'koreksi')});
-async function loadImgs(root){root.querySelectorAll('img[data-src]').forEach(async im=>{try{const r=await fetch(im.dataset.src,{headers:{Authorization:'Bearer '+token}});if(r.ok)im.src=URL.createObjectURL(await r.blob())}catch{}})}
-async function loadHistory(){let l;try{l=await api('/api/corrections')}catch(e){$('h_list').innerHTML='<div class="empty">Gagal memuat riwayat.</div>';toast(e.message,1);return}
- histCache=l;$('h_list').innerHTML=l.length?l.map((r,i)=>
- `<div class="item" style="animation:rise .5s ${i*60}ms both" onclick="showResult(histCache[${i}],'riwayat')"><img data-src="${r.image_url}"><div style="flex:1"><div class="arab">${esc(r.corrected_text)}</div><small>${esc(r.created_at)}</small><span class="score">${esc(r.score)}</span></div></div>`).join(''):'<div class="empty">Belum ada riwayat koreksi.<br>Mulai dari tab kamera ya!</div>';loadImgs($('h_list'))}
-async function loadProfile(){try{const m=await api('/api/me');$('pr_name').textContent=m.name;
- const r=await api('/api/report');$('pr_avg').textContent=r.average_score??'–';
- const has=r.categories.some(c=>c.score!==null);
- $('pr_chart').innerHTML=has?`<div class="chart">${r.categories.map(c=>`<div class="bar"><em>${c.score??''}</em><i></i><span>${esc(c.name)}</span></div>`).join('')}</div>`:'<div class="empty" style="margin-top:40px">Belum ada data.<br>Mulai koreksi tulisan dulu ya!</div>';
- requestAnimationFrame(()=>requestAnimationFrame(()=>$('pr_chart').querySelectorAll('.bar').forEach((b,i)=>b.style.setProperty('--s',(r.categories[i].score||0)/100))))
-}catch(e){$('pr_chart').innerHTML='<div class="empty" style="margin-top:40px">Gagal memuat laporan.</div>';toast(e.message,1)}}
-// ---- Login/Daftar: pilihan Pengguna / Admin ----
-function pickRole(sc,r){if(sc==='l')loginRole=r;else{regRole=r;$('r_code_f').style.display=r==='admin'?'':'none'}
- document.querySelectorAll('#'+sc+'_seg button').forEach(b=>b.classList.toggle('on',b.dataset.r===r))}
-// ---- Kelas Video ----
-let vidCache=[],vFile=null;
-const ytId=u=>{const m=String(u).match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/);return m?m[1]:null};
-const isDirect=u=>/\.(mp4|mov|webm)(\?|#|$)/i.test(u);
-function ago(s){const t=new Date(String(s).replace(' ','T')+'Z').getTime();if(!t)return'';const d=Math.max(0,Math.floor((Date.now()-t)/1000));
- if(d<60)return'baru saja';const m=Math.floor(d/60);if(m<60)return m+' menit yang lalu';const h=Math.floor(m/60);if(h<24)return h+' jam yang lalu';
- const dd=Math.floor(h/24);if(dd<30)return dd+' hari yang lalu';const mo=Math.floor(dd/30);return mo<12?mo+' bulan yang lalu':Math.floor(dd/365)+' tahun yang lalu'}
-const vthumb=v=>{if(v.kind==='file')return `<video src="${v.video_url}?t=${token}#t=0.1" preload="metadata" muted playsinline></video>`;
- const y=ytId(v.link_url);return y?`<img src="https://img.youtube.com/vi/${y}/hqdefault.jpg" alt="" onerror="this.remove()">`:''};
-async function loadVideos(){$('v_add').style.display=myRole==='admin'?'':'none';$('v_q').value='';
- try{vidCache=await api('/api/videos')}catch(e){$('v_list').innerHTML='<div class="empty">Gagal memuat video.</div>';toast(e.message,1);return}
- renderVideos()}
-function renderVideos(){const q=$('v_q').value.trim().toLowerCase(),adm=myRole==='admin',l=vidCache.filter(v=>v.title.toLowerCase().includes(q));
- $('v_list').innerHTML=l.length?`<div class="vgrid">${l.map(v=>`<div class="vcard" onclick="playVideo(${v.id})"><div class="vthumb">${vthumb(v)}<div class="vplay"><i>${ico('video',22)}</i></div>${adm?`<button class="vdel" onclick="event.stopPropagation();deleteVideo(${v.id})" aria-label="Hapus video">${ico('trash',18)}</button>`:''}</div><div class="vt">${esc(v.title)}</div><div class="vs">Kelas Video · Diunggah ${ago(v.created_at)}</div></div>`).join('')}</div>`
-  :`<div class="empty">${q?'Video tidak ditemukan.':'Belum ada video.'+(adm?'<br>Ketuk "+ Tambah video" untuk mengunggah.':'')}</div>`}
-async function deleteVideo(id){const v=vidCache.find(x=>x.id===id);if(!v||!confirm('Hapus video "'+v.title+'"?'))return;
- try{await api('/api/videos/'+id,{method:'DELETE'});vidCache=vidCache.filter(x=>x.id!==id);renderVideos();toast('Video dihapus')}catch(e){toast(e.message,1)}}
-function playVideo(id){const v=vidCache.find(x=>x.id===id);if(!v)return;let h,direct=false;
- if(v.kind==='file')h=`<video src="${v.video_url}?t=${token}" controls autoplay playsinline></video>`;
- else{const y=ytId(v.link_url);
-  if(y)h=`<iframe src="https://www.youtube-nocookie.com/embed/${y}?autoplay=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
-  else if(isDirect(v.link_url)){h='<video controls autoplay playsinline></video>';direct=true}
-  else{window.open(v.link_url,'_blank','noopener');return}}
- $('vbox').innerHTML=h;if(direct)$('vbox').firstChild.src=v.link_url;$('vname').textContent=v.title;$('vplayer').classList.add('show')}
-function closeVideo(){$('vplayer').classList.remove('show');$('vbox').innerHTML=''}
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeVideo()});
-function resetVideoForm(){vFile=null;$('v_link').value='';$('v_title').value='';$('v_file').value='';$('v_fname').textContent='';$('v_pickt').textContent='Pilih video dari galeri'}
-const videoDuration=f=>new Promise(res=>{const v=document.createElement('video'),u=URL.createObjectURL(f);let done=false;
- const end=d=>{if(done)return;done=true;URL.revokeObjectURL(u);res(Number.isFinite(d)?d:0)};
- v.preload='metadata';v.onloadedmetadata=()=>end(v.duration);v.onerror=()=>end(0);setTimeout(()=>end(0),4000);v.src=u});
-async function pickVideo(inp){let f=inp.files[0];inp.value='';if(!f)return;
- if(!/^video\/(mp4|quicktime)$/.test(f.type)&&!/\.(mp4|mov)$/i.test(f.name))return toast('Video harus berformat MP4 atau MOV',1);
- if(f.size>200*1024*1024)return toast('Ukuran video maksimal 200 MB',1);
- if((await videoDuration(f))>600)return toast('Durasi video maksimal 10 menit',1);
- if(!/^video\/(mp4|quicktime)$/.test(f.type))f=new File([f],f.name,{type:/\.mov$/i.test(f.name)?'video/quicktime':'video/mp4'});
- vFile=f;$('v_link').value='';$('v_fname').textContent=f.name;$('v_pickt').textContent='Ganti video'}
-function linkTyped(){if($('v_link').value&&vFile){vFile=null;$('v_fname').textContent='';$('v_pickt').textContent='Pilih video dari galeri'}}
-function sendVideo(){const title=$('v_title').value.trim(),link=$('v_link').value.trim();
- if(!vFile&&!link)return toast('Pilih video dari galeri atau tempel tautan video',1);
- if(!title)return toast('Judul video wajib diisi',1);
- const fd=new FormData();fd.append('title',title);if(vFile)fd.append('video',vFile);else fd.append('link',link);
- const b=$('b_vid'),t=$('b_vid_t'),x=new XMLHttpRequest();b.classList.add('load');b.disabled=true;
- const end=()=>{b.classList.remove('load');b.disabled=false;t.textContent='Unggah Video'};
- x.open('POST','/api/videos');x.setRequestHeader('Authorization','Bearer '+token);
- x.upload.onprogress=e=>{if(e.lengthComputable&&vFile)t.textContent='Mengunggah '+Math.round(e.loaded/e.total*100)+'%'};
- x.onload=()=>{end();let d={};try{d=JSON.parse(x.responseText)}catch{}
-  if(x.status>=200&&x.status<300){toast('Video berhasil diunggah');go('video')}else toast(d.message||'Gagal mengunggah video',1)};
- x.onerror=()=>{end();toast('Koneksi terputus saat mengunggah',1)};
- x.send(fd)}
-function logout(){token=null;myRole=null;localStorage.removeItem('qm_token');go('login')}
-setTimeout(async()=>{if(!token)return go('login');try{const m=await api('/api/me');myRole=m.role;if(m.role!=='admin'&&(!m.username||!m.gender))return go('profile2')}catch{}go('dashboard')},1700);
+const aspects = {
+  nahwu: {
+    score: 'Skor 92',
+    wrong: 'الْمَدْرَسَةُ',
+    correct: 'الْمَدْرَسَةِ',
+    sentence: 'ذَهَبَ الطَّالِبُ إِلَى الْمَدْرَسَةِ صَبَاحًا',
+    category: 'Nahwu (Jar-Majrur)',
+    explanation: 'Kata setelah huruf jar "إِلَى" wajib berharakat kasrah (majrur), bukan dhammah.'
+  },
+  harakat: {
+    score: 'Skor 88',
+    wrong: 'كِتَبٌ',
+    correct: 'كِتَابٌ',
+    sentence: 'هٰذَا كِتَابٌ مُفِيدٌ لِلطُّلَّابِ',
+    category: 'Harakat & Mad',
+    explanation: 'Huruf ta (ت) pada kata "كِتَابٌ" diikuti alif mad sehingga dibaca panjang dua harakat.'
+  },
+  imla: {
+    score: 'Skor 84',
+    wrong: 'الرساله',
+    correct: 'الرِّسَالَةُ',
+    sentence: 'كَتَبَ أَحْمَدُ الرِّسَالَةَ بِالْقَلَمِ',
+    category: 'Imla\' (Ta Marbutah)',
+    explanation: 'Akhiran kata benda muannats memakai ta marbutah (ة) dengan dua titik di atas, bukan ha (ه).'
+  },
+  sharaf: {
+    score: 'Skor 90',
+    wrong: 'يَكْتُبُونَ الطَّالِبُ',
+    correct: 'يَكْتُبُ الطَّالِبُ',
+    sentence: 'يَكْتُبُ الطَّالِبُ الدَّرْسَ فِي الدَّفْتَرِ',
+    category: 'Sharaf (Kesesuaian Fi\'il)',
+    explanation: 'Jika fi\'il berada di depan fa\'il tunggal, gunakan bentuk mufrad "يَكْتُبُ" tanpa wawu jama\'.'
+  }
+};
+
+const reminders = [
+  {
+    arabic: 'مَنْ سَلَكَ طَرِيقًا يَلْتَمِسُ فِيهِ عِلْمًا سَهَّلَ اللَّهُ لَهُ طَرِيقًا إِلَى الْجَنَّةِ',
+    latin: 'Man salaka thariqan yaltamisu fihi ilman sahhalallahu lahu thariqan ilal jannah',
+    translation: '"Barang siapa menempuh jalan untuk mencari ilmu, maka Allah akan mudahkan baginya jalan menuju surga."'
+  },
+  {
+    arabic: 'خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ',
+    latin: 'Khairukum man ta’allamal Qur’ana wa ‘allamahu',
+    translation: '"Sebaik-baik kalian adalah orang yang belajar Al-Qur’an dan mengajarkannya."'
+  },
+  {
+    arabic: 'قَيِّدُوا الْعِلْمَ بِالْكِتَابِ',
+    latin: 'Qayyidul ‘ilma bil kitab',
+    translation: '"Ikatlah ilmu itu dengan menuliskannya."'
+  }
+];
+
+const faqs = [
+  { q: 'Bagaimana cara kerja koreksi tulisan di QalaMu?', a: 'Cukup foto tulisan tangan Bahasa Arab dari buku atau kertas menggunakan kamera/galeri. QalaMu memproses gambar dengan AI multimodal untuk membaca huruf dan harakat, lalu menampilkan skor serta detail perbaikannya.' },
+  { q: 'Kesalahan apa saja yang bisa dideteksi?', a: 'QalaMu memeriksa 4 aspek utama: ketepatan harakat & mad, kaidah penulisan imla\' (titik huruf, hamzah, ta marbutah), tata bahasa nahwu (i\'rab), dan bentuk kata sharaf.' },
+  { q: 'Apa perbedaan akun Pengguna dan Admin?', a: 'Akun Pengguna berfokus pada koreksi tulisan, riwayat, laporan peningkatan, dan menonton Kelas Video. Akun Admin memiliki akses tambahan untuk mengunggah dan mengelola materi Kelas Video.' },
+  { q: 'Apakah bisa dipakai lewat HP maupun laptop?', a: 'Ya, tampilan QalaMu dibangun dengan Tailwind CSS yang responsif untuk layar ponsel, tablet, maupun desktop.' }
+];
+
+let remIdx = 0;
+let openFaqIdx = 0;
+let toastTimer;
+
+function showToast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.remove('opacity-0', 'translate-y-4', 'pointer-events-none');
+  t.classList.add('opacity-100', 'translate-y-0');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    t.classList.add('opacity-0', 'translate-y-4', 'pointer-events-none');
+    t.classList.remove('opacity-100', 'translate-y-0');
+  }, 3000);
+}
+
+function selectAspect(key) {
+  const d = aspects[key];
+  $('sim_badge').textContent = d.score;
+  document.querySelectorAll('.aspect-row').forEach(btn => {
+    const active = btn.dataset.aspect === key;
+    btn.className = active
+      ? 'aspect-row w-full flex items-center justify-between px-4 py-3.5 rounded-xl bg-tealbrand-500 text-white font-semibold text-sm shadow-sm transition'
+      : 'aspect-row w-full flex items-center justify-between px-4 py-3.5 rounded-xl bg-cream hover:bg-sand/70 text-navy font-medium text-sm transition';
+    btn.lastElementChild.textContent = active ? 'Aktif · Lihat contoh' : 'Klik untuk cek';
+    btn.lastElementChild.className = active ? 'text-xs opacity-90' : 'text-xs text-slate-500';
+  });
+  $('sim_result').innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+      <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-tealbrand-50 text-tealbrand-700">${d.category}</span>
+      <span class="font-arabic text-base text-slate-500" dir="rtl">${d.sentence}</span>
+    </div>
+    <div class="flex items-center justify-center gap-4 bg-white rounded-xl py-3 px-4 border border-[#EAE3D5] font-arabic text-2xl sm:text-3xl" dir="rtl">
+      <span class="text-red-600 line-through">${d.wrong}</span>
+      <span class="text-slate-400 text-base">←</span>
+      <span class="text-tealbrand-700 font-bold">${d.correct}</span>
+    </div>
+    <p class="text-xs text-slate-600 mt-3 leading-relaxed">${d.explanation}</p>
+  `;
+}
+
+function renderReminder() {
+  const r = reminders[remIdx];
+  $('rem_arabic').textContent = r.arabic;
+  $('rem_latin').textContent = r.latin;
+  $('rem_tr').textContent = r.translation;
+}
+
+function cycleReminder() {
+  remIdx = (remIdx + 1) % reminders.length;
+  renderReminder();
+}
+
+function renderFaqs() {
+  $('faq_list').innerHTML = faqs.map((f, i) => `
+    <div class="bg-white rounded-2xl border border-[#EAE3D5] shadow-card overflow-hidden">
+      <button type="button" onclick="toggleFaq(${i})" class="w-full px-5 py-4 text-left flex items-center justify-between gap-4 font-display font-semibold text-sm sm:text-base text-navy hover:bg-cream/50 transition">
+        <span>${f.q}</span>
+        <span class="text-tealbrand-600 text-lg leading-none shrink-0">${openFaqIdx === i ? '−' : '+'}</span>
+      </button>
+      ${openFaqIdx === i ? `<div class="px-5 pb-4 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-[#F2ECE1] pt-3">${f.a}</div>` : ''}
+    </div>
+  `).join('');
+}
+
+function toggleFaq(i) {
+  openFaqIdx = openFaqIdx === i ? -1 : i;
+  renderFaqs();
+}
+
+function toggleMobileMenu() {
+  $('mobile_menu').classList.toggle('hidden');
+}
+
+function openAuthModal() {
+  $('auth_modal').classList.remove('hidden');
+  $('auth_modal').classList.add('flex');
+}
+
+function closeAuthModal() {
+  $('auth_modal').classList.add('hidden');
+  $('auth_modal').classList.remove('flex');
+}
+
+function submitAuthModal(e) {
+  e.preventDefault();
+  closeAuthModal();
+  showToast('Siap! Di server lokalmu, tombol ini bisa diarahkan langsung ke /index.html.');
+}
+
+function openVideoModal(ytId, title) {
+  $('video_frame').innerHTML = `<iframe class="w-full aspect-video border-0" src="https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+  $('video_caption').textContent = title;
+  $('video_modal').classList.remove('hidden');
+  $('video_modal').classList.add('flex');
+}
+
+function closeVideoModal() {
+  $('video_modal').classList.add('hidden');
+  $('video_modal').classList.remove('flex');
+  $('video_frame').innerHTML = '';
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeAuthModal(); closeVideoModal(); }
+});
+
+selectAspect('nahwu');
+renderReminder();
+renderFaqs();
 </script>
 </body>
 </html>

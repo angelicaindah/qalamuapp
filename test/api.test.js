@@ -6,9 +6,22 @@ const os = require('node:os');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
+const { Pool } = require('pg');
+
+// Tes memakai database KHUSUS (bukan .env) dan folder upload sementara, agar data asli tidak tersentuh.
+// Contoh: TEST_DATABASE_URL=postgresql://postgres:sandi@localhost:5432/qalamu_test npm test
+const TEST_DB = process.env.TEST_DATABASE_URL;
+if (!TEST_DB) {
+  console.error('TEST_DATABASE_URL belum diisi. Buat database kosong untuk tes lalu isi variabel ini.');
+  process.exit(1);
+}
+const testPool = new Pool({ connectionString: TEST_DB });
+const ADMIN_CODE = 'kode-admin-tes';
+const GURU_CODE = 'kode-guru-tes';
 const port = 3100 + Math.floor(Math.random() * 500);
 const base = `http://localhost:${port}`;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'qalamu-test-'));
+const runId = Date.now();
 let server;
 
 // PNG 1x1 piksel
@@ -31,7 +44,7 @@ async function call(p, { method = 'GET', token, json, form } = {}) {
 async function register(name) {
   const r = await call('/api/auth/register', {
     method: 'POST',
-    json: { name, email: `${name}@mail.com`, password: 'Rahasia123' },
+    json: { name, email: `${name}-${runId}@mail.com`, password: 'Rahasia123' },
   });
   assert.equal(r.status, 201);
   return r.body.token;
@@ -50,8 +63,15 @@ before(async () => {
       ...process.env,
       PORT: String(port),
       JWT_SECRET: 'rahasia-untuk-tes',
+      GEMINI_API_KEY: '',
+      GOOGLE_API_KEY: '',
       ANTHROPIC_API_KEY: '', // paksa mode mock
-      QALAMU_DB_PATH: path.join(tmp, 'test.db'),
+      DATABASE_URL: TEST_DB,
+      UPLOAD_DIR: path.join(tmp, 'uploads'),
+      ADMIN_CODE,
+      GURU_CODE,
+      TRUST_PROXY: '1',
+      REGISTER_LIMIT: '10000',
     },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
@@ -62,11 +82,12 @@ before(async () => {
 });
 
 after(async () => {
-  // Tunggu server benar-benar berhenti: di Windows file SQLite masih terkunci sesaat setelah kill()
+  // Tunggu server benar-benar berhenti sebelum membersihkan folder sementara
   await new Promise((resolve) => {
     server.once('exit', resolve);
     server.kill();
   });
+  await testPool.end();
   try {
     fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   } catch {
@@ -89,9 +110,9 @@ test('username dibatasi polanya dan unik tanpa peduli huruf besar/kecil', async 
   assert.equal(bad.status, 400);
   const blank = await call('/api/profile', { method: 'PUT', token: t1, json: { username: '   ', gender: 'perempuan' } });
   assert.equal(blank.status, 400);
-  const ok = await call('/api/profile', { method: 'PUT', token: t1, json: { username: 'Ali', gender: 'perempuan' } });
+  const ok = await call('/api/profile', { method: 'PUT', token: t1, json: { username: `Ali_${runId}`, gender: 'perempuan' } });
   assert.equal(ok.status, 200);
-  const dup = await call('/api/profile', { method: 'PUT', token: t2, json: { username: 'ali', gender: 'laki-laki' } });
+  const dup = await call('/api/profile', { method: 'PUT', token: t2, json: { username: `ali_${runId}`, gender: 'laki-laki' } });
   assert.equal(dup.status, 409);
 });
 
@@ -130,7 +151,7 @@ test('foto: hanya pemilik yang bisa membuka, nama file acak, dihapus bersama riw
   const list = await call('/api/corrections', { token: a });
   assert.equal(list.body[0].total_words, 5);
   assert.ok(Array.isArray(list.body[0].mistakes));
-  const stored = path.join(root, 'uploads', detail.body.image_path);
+  const stored = path.join(tmp, 'uploads', detail.body.image_path);
   assert.match(detail.body.image_path, /^[0-9a-f-]{36}\.png$/);
   assert.ok(fs.existsSync(stored));
 
@@ -159,7 +180,7 @@ test('login dibatasi setelah 10 percobaan gagal', async () => {
   await register('target');
   const statuses = [];
   for (let i = 0; i < 12; i++) {
-    const r = await call('/api/auth/login', { method: 'POST', json: { email: 'target@mail.com', password: 'salah-salah' } });
+    const r = await call('/api/auth/login', { method: 'POST', json: { email: `target-${runId}@mail.com`, password: 'salah-salah' } });
     statuses.push(r.status);
   }
   assert.ok(statuses.slice(0, 10).every((s) => s === 401));
@@ -202,7 +223,7 @@ test('normalizeResult memvalidasi rincian kata dan kesalahan dari AI', () => {
 });
 
 test('kata sandi baru wajib minimal 8 karakter, ada 1 huruf besar dan 1 angka', async () => {
-  const daftar = (password, i) => call('/api/auth/register', { method: 'POST', json: { name: 'S', email: `sandi${i}@mail.com`, password } });
+  const daftar = (password, i) => call('/api/auth/register', { method: 'POST', json: { name: 'S', email: `sandi-${runId}-${i}@mail.com`, password } });
   for (const [i, lemah] of ['Ab1', 'abcdefg1', 'ABCDEFGH', 'Abcdefgh', 'abcdefgh1', '12345678'].entries()) {
     const r = await daftar(lemah, i);
     assert.equal(r.status, 400, `harus ditolak: ${lemah}`);
@@ -210,4 +231,184 @@ test('kata sandi baru wajib minimal 8 karakter, ada 1 huruf besar dan 1 angka', 
   }
   assert.equal((await daftar('Abcdefg1', 90)).status, 201);   // tepat 8 karakter, memenuhi aturan
   assert.equal((await daftar('sandi-Panjang-2026', 91)).status, 201);
+});
+// ====================================================================================
+// Tes regresi untuk perbaikan bug (analisis keamanan & kestabilan)
+// ====================================================================================
+const withRole = async (name, role) => {
+  const r = await call('/api/auth/register', {
+    method: 'POST',
+    json: { name, email: `${name}-${runId}@mail.com`, password: 'Rahasia123', role, admin_code: role === 'admin' ? ADMIN_CODE : GURU_CODE },
+  });
+  assert.equal(r.status, 201, `daftar ${role}`);
+  return { token: r.body.token, id: r.body.user.id };
+};
+const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypmp42'), Buffer.alloc(40)]);
+const videoForm = (title) => {
+  const f = new FormData();
+  f.append('title', title);
+  f.append('video', new Blob([MP4], { type: 'video/mp4' }), 'a.mp4');
+  return f;
+};
+
+test('ID tidak valid atau terlalu besar menjawab 404, bukan 500', async () => {
+  const admin = await withRole('adm-id', 'admin');
+  const siswa = await register('siswa-id');
+  for (const bad of ['abc', '99999999999', '-1', '1.5']) {
+    assert.equal((await call(`/api/corrections/${bad}`, { token: siswa })).status, 404, `corrections/${bad}`);
+    assert.equal((await call(`/api/corrections/${bad}/image`, { token: siswa })).status, 404);
+    assert.equal((await call(`/api/videos/${bad}/play-token`, { method: 'POST', token: siswa })).status, 404);
+    assert.equal((await call(`/api/admin/users/${bad}/role`, { method: 'PATCH', token: admin.token, json: { role: 'guru' } })).status, 404);
+    assert.equal((await call(`/api/admin/users/${bad}`, { method: 'DELETE', token: admin.token })).status, 404);
+    assert.equal((await call(`/api/guru/students/${bad}/corrections`, { token: admin.token })).status, 404);
+  }
+});
+
+test('admin: pengguna tak ada -> 404, tidak bisa ubah/hapus diri sendiri', async () => {
+  const admin = await withRole('adm-self', 'admin');
+  assert.equal((await call('/api/admin/users/999999999/role', { method: 'PATCH', token: admin.token, json: { role: 'guru' } })).status, 404);
+  assert.equal((await call('/api/admin/users/999999999', { method: 'DELETE', token: admin.token })).status, 404);
+  const demote = await call(`/api/admin/users/${admin.id}/role`, { method: 'PATCH', token: admin.token, json: { role: 'siswa' } });
+  assert.equal(demote.status, 400);
+  assert.equal((await call(`/api/admin/users/${admin.id}`, { method: 'DELETE', token: admin.token })).status, 400);
+  assert.equal((await call('/api/admin/users', { token: admin.token })).status, 200); // masih admin
+  const siswa = await register('bukan-admin');
+  assert.equal((await call('/api/admin/users', { token: siswa })).status, 403);
+});
+
+test('akun yang dihapus langsung kehilangan akses dan fotonya ikut terhapus dari disk', async () => {
+  const admin = await withRole('adm-del', 'admin');
+  const reg = await call('/api/auth/register', { method: 'POST', json: { name: 'Hapus', email: `hapus-${runId}@mail.com`, password: 'Rahasia123' } });
+  const tok = reg.body.token;
+  const up = await call('/api/corrections', { method: 'POST', token: tok, form: photoForm() });
+  assert.equal(up.status, 201);
+  const row = await call(`/api/corrections/${up.body.id}`, { token: tok });
+  const stored = path.join(tmp, 'uploads', row.body.image_path);
+  assert.ok(fs.existsSync(stored));
+
+  assert.equal((await call(`/api/admin/users/${reg.body.user.id}`, { method: 'DELETE', token: admin.token })).status, 200);
+  await new Promise((r) => setTimeout(r, 200));
+  assert.ok(!fs.existsSync(stored), 'foto milik akun yang dihapus harus ikut terhapus');
+  // Token lama (masih berlaku 7 hari) tidak boleh dipakai lagi: sebelumnya menghasilkan 201/500
+  assert.equal((await call('/api/me', { token: tok })).status, 401);
+  assert.equal((await call('/api/corrections', { method: 'POST', token: tok, form: photoForm() })).status, 401);
+  assert.equal((await call('/api/lessons/1/quiz', { method: 'POST', token: tok, json: { answers: Array(10).fill(0) } })).status, 401);
+});
+
+test('pendaftaran guru/admin wajib kode rahasia dari server', async () => {
+  const reg = (role, code) => call('/api/auth/register', {
+    method: 'POST',
+    json: { name: 'R', email: `role-${role}-${code}-${Math.random()}@mail.com`, password: 'Rahasia123', role, admin_code: code },
+  });
+  assert.equal((await reg('guru', undefined)).status, 403);
+  assert.equal((await reg('guru', 'salah')).status, 403);
+  assert.equal((await reg('admin', GURU_CODE)).status, 403);
+  assert.equal((await reg('guru', GURU_CODE)).status, 201);
+});
+
+test('guru hanya bisa membuka riwayat milik siswa', async () => {
+  const guru = await withRole('guru-baca', 'guru');
+  const admin = await withRole('adm-baca', 'admin');
+  const siswa = await call('/api/auth/register', { method: 'POST', json: { name: 'S', email: `sis-baca-${runId}@mail.com`, password: 'Rahasia123' } });
+  await call('/api/corrections', { method: 'POST', token: siswa.body.token, form: photoForm() });
+  assert.equal((await call(`/api/guru/students/${siswa.body.user.id}/corrections`, { token: guru.token })).status, 200);
+  assert.equal((await call(`/api/guru/students/${admin.id}/corrections`, { token: guru.token })).status, 404);
+  assert.equal((await call(`/api/guru/students/${guru.id}/corrections`, { token: guru.token })).status, 404);
+  assert.equal((await call('/api/guru/students', { token: siswa.body.token })).status, 403);
+});
+
+test('batas login tetap berlaku walau penyerang mengganti-ganti IP (X-Forwarded-For)', async () => {
+  await register('spoof');
+  const statuses = [];
+  for (let i = 0; i < 13; i++) {
+    const res = await fetch(base + '/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': `10.9.8.${i}` },
+      body: JSON.stringify({ email: `spoof-${runId}@mail.com`, password: 'salah-salah' }),
+    });
+    statuses.push(res.status);
+  }
+  assert.ok(statuses.slice(0, 10).every((s) => s === 401));
+  assert.ok(statuses.slice(10).every((s) => s === 429), `diterima: ${statuses}`);
+});
+
+test('dua orang memilih username yang sama bersamaan: satu 200, satu 409 (bukan 500)', async () => {
+  const [a, b] = [await register('balap1'), await register('balap2')];
+  const un = `balap${runId}`;
+  const rs = await Promise.all([a, b].map((t) => call('/api/profile', { method: 'PUT', token: t, json: { username: un, gender: 'laki-laki' } })));
+  assert.deepEqual(rs.map((r) => r.status).sort(), [200, 409]);
+  assert.equal((await call('/api/profile', { method: 'PUT', token: a, json: { username: 'ab', gender: 'laki-laki' } })).status, 400);
+});
+
+test('kata sandi lebih dari 72 byte ditolak; login memakai email tanpa peduli huruf besar', async () => {
+  const r = await call('/api/auth/register', { method: 'POST', json: { name: 'P', email: `panjang-${runId}@mail.com`, password: 'A1' + 'x'.repeat(80) } });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /maksimal 72/);
+  await register('huruf');
+  // IP berbeda: IP 127.0.0.1 sudah habis jatahnya oleh tes brute-force sebelumnya
+  const l = await fetch(base + '/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '10.7.7.7' },
+    body: JSON.stringify({ email: `HURUF-${runId}@MAIL.com`, password: 'Rahasia123' }),
+  });
+  assert.equal(l.status, 200);
+});
+
+test('foto: isi berkas harus gambar sungguhan walau diberi label image/png', async () => {
+  const t = await register('palsu');
+  const f = new FormData();
+  f.append('image', new Blob(['ini bukan gambar'], { type: 'image/png' }), 'palsu.png');
+  const r = await call('/api/corrections', { method: 'POST', token: t, form: f });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /bukan gambar/);
+});
+
+test('video: token putar singkat hanya berlaku untuk satu video; token login tidak boleh di URL', async () => {
+  const guru = await withRole('guru-vid', 'guru');
+  const siswa = await register('siswa-vid');
+  assert.equal((await call('/api/videos', { method: 'POST', token: siswa, form: videoForm('x') })).status, 403);
+  const v1 = await call('/api/videos', { method: 'POST', token: guru.token, form: videoForm('Video 1') });
+  const v2 = await call('/api/videos', { method: 'POST', token: guru.token, form: videoForm('Video 2') });
+  assert.equal(v1.status, 201);
+  assert.equal(v2.status, 201);
+
+  const pt = await call(`/api/videos/${v1.body.id}/play-token`, { method: 'POST', token: siswa });
+  assert.equal(pt.status, 200);
+  const ok = await call(`/api/videos/${v1.body.id}/file?t=${pt.body.token}`);
+  assert.equal(ok.status, 200);
+  assert.equal((await call(`/api/videos/${v2.body.id}/file?t=${pt.body.token}`)).status, 401);   // video lain
+  assert.equal((await call(`/api/videos/${v1.body.id}/file?t=${siswa}`)).status, 401);           // token login di URL
+  assert.equal((await call('/api/me', { token: pt.body.token })).status, 401);                    // token putar != token login
+  assert.equal((await call(`/api/videos/${v1.body.id}/file`, { token: siswa })).status, 200);     // header Bearer tetap bisa
+
+  // video palsu bukan MP4 ditolak
+  const f = new FormData();
+  f.append('title', 'Palsu');
+  f.append('video', new Blob(['bukan video'], { type: 'video/mp4' }), 'a.mp4');
+  assert.equal((await call('/api/videos', { method: 'POST', token: guru.token, form: f })).status, 400);
+});
+
+test('laporan tidak error walau data mistakes rusak atau berisi kunci aneh', async () => {
+  const reg = await call('/api/auth/register', { method: 'POST', json: { name: 'L', email: `rusak-${runId}@mail.com`, password: 'Rahasia123' } });
+  const uid = reg.body.user.id;
+  for (const m of ['[null]', '{"a":1}', 'bukan json', '[{"category":"constructor"},{"category":"__proto__"},{"category":"Harakat"}]'])
+    await testPool.query(
+      'INSERT INTO corrections (user_id, image_path, score, total_words, correct_words, mistakes) VALUES ($1,$2,50,10,5,$3)',
+      [uid, 'x.png', m]
+    );
+  const r = await call('/api/report', { token: reg.body.token });
+  assert.equal(r.status, 200);
+  assert.ok(r.body.categories.every((c) => Number.isFinite(c.score)));
+});
+
+test('kuis dinilai di server dan tidak membocorkan kunci jawaban', async () => {
+  const t = await register('kuis');
+  const lesson = await call('/api/lessons/1', { token: t });
+  assert.equal(lesson.status, 200);
+  assert.ok(lesson.body.questions.every((q) => !('answer' in q) && !('explain' in q)));
+  assert.equal((await call('/api/lessons/1/quiz', { method: 'POST', token: t, json: { answers: [0] } })).status, 400);
+  const r = await call('/api/lessons/1/quiz', { method: 'POST', token: t, json: { answers: Array(10).fill(null) } });
+  assert.equal(r.status, 201);
+  assert.equal(r.body.score, 0);
+  assert.equal((await call('/api/lessons/abc', { token: t })).status, 404);
 });
