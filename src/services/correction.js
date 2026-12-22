@@ -1,6 +1,7 @@
 // Menganalisis foto tulisan Arab. Jika GEMINI_API_KEY/ANTHROPIC_API_KEY kosong, pakai data mock.
 const { GoogleGenAI } = require('@google/genai');
 const Anthropic = require('@anthropic-ai/sdk');
+const { GEMINI_MODEL, getActiveKey, logUsage } = require('../geminiKeys');
 
 // Kategori kesalahan; dipakai juga oleh layar Laporan peningkatan
 const CATEGORIES = ['Harakat', 'Bentuk Huruf', 'Sambung Huruf', 'Ejaan'];
@@ -85,15 +86,18 @@ function normalizeResult(raw) {
   };
 }
 
-async function analyzeHandwriting(buffer, mimeType) {
-  const geminiApiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+async function analyzeHandwriting(buffer, mimeType, { userId = null } = {}) {
+  // Prioritas: key aktif yang diatur admin (model dikunci gemini-2.5-flash), lalu GEMINI_API_KEY di .env
+  const active = await getActiveKey();
+  const adminKey = active ? active.key : null;
+  const geminiApiKey = adminKey || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
   const anthropicApiKey = process.env.ANTHROPIC_API_KEY;
 
   if (!geminiApiKey && !anthropicApiKey) {
     return {
       recognized_text: 'ذَهَبَ الْوَلَدُ سَرِيعًا إِلَى الْمَدْرَسَةُ',
       corrected_text: 'ذَهَبَ الْوَلَدُ سَرِيعًا إِلَى الْمَدْرَسَةِ',
-      feedback: 'Mode mock: isi GEMINI_API_KEY di .env untuk koreksi sungguhan.',
+      feedback: 'Mode mock: admin dapat mengisi API key Gemini lewat menu "API Key Gemini" untuk koreksi sungguhan.',
       score: 80,
       total_words: 5,
       correct_words: 4,
@@ -111,10 +115,17 @@ async function analyzeHandwriting(buffer, mimeType) {
   let text = '';
 
   if (geminiApiKey) {
-    const client = new GoogleGenAI({ apiKey: geminiApiKey, apiVersion: 'v1beta' });
+    const client = new GoogleGenAI({
+      apiKey: geminiApiKey,
+      apiVersion: 'v1beta',
+      ...(process.env.GEMINI_BASE_URL ? { httpOptions: { baseUrl: process.env.GEMINI_BASE_URL } } : {}),
+    });
     // Model terbaik untuk OCR tulisan tangan Arab + analisis tata bahasa cepat & efisien
-    const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-    const response = await client.models.generateContent({
+    const model = adminKey ? GEMINI_MODEL : process.env.GEMINI_MODEL || GEMINI_MODEL;
+    const usageBase = { keyId: active ? active.id : null, userId, model };
+    let response;
+    try {
+      response = await client.models.generateContent({
       model,
       contents: [
         {
@@ -133,7 +144,12 @@ async function analyzeHandwriting(buffer, mimeType) {
       config: {
         responseMimeType: 'application/json',
       },
-    });
+      });
+    } catch (err) {
+      await logUsage({ ...usageBase, ok: false, statusCode: Number(err?.status) || null });
+      throw err;
+    }
+    await logUsage({ ...usageBase, usage: response.usageMetadata || {}, ok: true, statusCode: 200 });
 
     text = response.text || '';
   } else {

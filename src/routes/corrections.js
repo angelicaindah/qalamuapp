@@ -60,7 +60,7 @@ router.post('/', correctionLimiter, upload.single('image'), async (req, res) => 
 
   let filename;
   try {
-    const result = await analyzeHandwriting(req.file.buffer, img.mime);
+    const result = await analyzeHandwriting(req.file.buffer, img.mime, { userId: req.user.id });
 
     filename = `${crypto.randomUUID()}.${img.ext}`;
     await fs.promises.writeFile(path.join(uploadDir, filename), req.file.buffer);

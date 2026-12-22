@@ -3,7 +3,7 @@
 require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
-const { Pool } = require('pg');
+const mysql = require('mysql2/promise');
 
 if (!process.env.DATABASE_URL) {
   console.error('DATABASE_URL belum diisi di .env');
@@ -11,7 +11,7 @@ if (!process.env.DATABASE_URL) {
 }
 
 const ssl = process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: false } : undefined;
-const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl });
+const pool = mysql.createPool({ uri: process.env.DATABASE_URL, ssl, charset: 'utf8mb4', multipleStatements: true });
 
 (async () => {
   try {
@@ -22,8 +22,8 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl });
       await pool.query(fs.readFileSync(path.join(__dirname, '..', 'database', 'seed-demo.sql'), 'utf8'));
       console.log('Data demo dibuat (admin@qalamu.id, guru1@qalamu.id, siswa1@qalamu.id).');
     }
-    const { rows } = await pool.query(
-      'SELECT role, COUNT(*)::int AS jumlah FROM users GROUP BY role ORDER BY role'
+    const [rows] = await pool.query(
+      'SELECT role, CAST(COUNT(*) AS SIGNED) AS jumlah FROM users GROUP BY role ORDER BY role'
     );
     console.log('Database siap. Isi tabel users:');
     console.table(rows);

@@ -23,7 +23,7 @@ const find = (id) => lessons.find((l) => String(l.id) === String(id));
 router.get('/', async (req, res, next) => {
   try {
     const stats = await db.all(
-      `SELECT chapter_id, MAX(score)::int AS best_score, COUNT(*)::int AS attempts
+      `SELECT chapter_id, CAST(MAX(score) AS SIGNED) AS best_score, CAST(COUNT(*) AS SIGNED) AS attempts
        FROM quiz_results WHERE user_id = $1 GROUP BY chapter_id`,
       [req.user.id]
     );

@@ -1,15 +1,15 @@
 # Database & Hosting QalaMu di Hostinger
 
 ## Penting: jenis paket Hostinger
-Aplikasi ini memakai **PostgreSQL**. Hosting Hostinger biasa (Premium/Business/Cloud) hanya menyediakan **MySQL/MariaDB**, jadi tidak bisa dipakai tanpa mengubah kode.
-Gunakan **Hostinger VPS** (Ubuntu), lalu pasang PostgreSQL di sana. Langkahnya di bawah.
+Aplikasi ini memakai **MySQL 8.0+** (atau MariaDB 10.5+), jadi cocok dengan hosting Hostinger biasa maupun VPS. Contoh di bawah untuk VPS Ubuntu; di hosting biasa buat database lewat hPanel dan isi `DATABASE_URL` dengan data yang diberikan.
 
-## 1. Pasang PostgreSQL dan buat database
+## 1. Pasang MySQL dan buat database
 ```bash
-sudo apt update && sudo apt install -y postgresql
-sudo -u postgres psql <<'SQL'
-CREATE USER qalamu_user WITH PASSWORD 'GANTI_PASSWORD_DB';
-CREATE DATABASE qalamu OWNER qalamu_user;
+sudo apt update && sudo apt install -y mysql-server
+sudo mysql <<'SQL'
+CREATE DATABASE qalamu CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'qalamu_user'@'localhost' IDENTIFIED BY 'GANTI_PASSWORD_DB';
+GRANT ALL PRIVILEGES ON qalamu.* TO 'qalamu_user'@'localhost';
 SQL
 ```
 
@@ -57,4 +57,4 @@ Arahkan domain ke port 3000 memakai Nginx (reverse proxy) dan pasang SSL dengan 
 - Peran di aplikasi hanya tiga: `siswa`, `guru`, dan `admin`. Data guru dan siswa bisa dilihat terpisah lewat view:
   `SELECT * FROM guru;` dan `SELECT * FROM siswa;`
 - Foto dan video disimpan di folder server (`UPLOAD_DIR`), bukan di database. Sertakan folder itu dalam backup.
-- Backup database: `pg_dump -U qalamu_user qalamu > backup.sql`
+- Backup database: `mysqldump -u qalamu_user -p qalamu > backup.sql`

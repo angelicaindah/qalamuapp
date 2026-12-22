@@ -6,16 +6,17 @@ const os = require('node:os');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
-const { Pool } = require('pg');
+const mysql = require('mysql2/promise');
+const http = require('node:http');
 
 // Tes memakai database KHUSUS (bukan .env) dan folder upload sementara, agar data asli tidak tersentuh.
-// Contoh: TEST_DATABASE_URL=postgresql://postgres:sandi@localhost:5432/qalamu_test npm test
+// Contoh: TEST_DATABASE_URL=mysql://root:sandi@localhost:3306/qalamu_test npm test
 const TEST_DB = process.env.TEST_DATABASE_URL;
 if (!TEST_DB) {
   console.error('TEST_DATABASE_URL belum diisi. Buat database kosong untuk tes lalu isi variabel ini.');
   process.exit(1);
 }
-const testPool = new Pool({ connectionString: TEST_DB });
+const testPool = mysql.createPool({ uri: TEST_DB, charset: 'utf8mb4' });
 const ADMIN_CODE = 'kode-admin-tes';
 const GURU_CODE = 'kode-guru-tes';
 const port = 3100 + Math.floor(Math.random() * 500);
@@ -56,7 +57,34 @@ const photoForm = () => {
   return f;
 };
 
+// Gemini palsu untuk tombol Connect: key yang mengandung "VALID" diterima, "KUOTA" -> 429, lainnya 400
+let fakeGemini;
+let fakeGeminiUrl;
 before(async () => {
+  fakeGemini = http.createServer((req, res) => {
+    const k = String(req.headers['x-goog-api-key'] || '');
+    const send = (code, body) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
+    if (req.method === 'POST' && req.url.includes(':generateContent')) {
+      req.resume();
+      if (k.includes('RUSAK')) return send(500, { error: { code: 500, message: 'internal' } });
+      const answer = {
+        recognized_text: 'كتب', corrected_text: 'كَتَبَ', feedback: 'Bagus', score: 90,
+        total_words: 1, correct_words: 0,
+        mistakes: [{ wrong: 'كتب', correct: 'كَتَبَ', explanation: 'Tambahkan harakat', category: 'Harakat' }],
+      };
+      return send(200, {
+        candidates: [{ content: { role: 'model', parts: [{ text: JSON.stringify(answer) }] }, finishReason: 'STOP' }],
+        usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 20, totalTokenCount: 120 },
+      });
+    }
+    if (!(req.method === 'GET' && req.url.includes('/models/gemini-2.5-flash'))) return send(404, { error: { code: 404, message: 'not found' } });
+    if (k.includes('KUOTA')) return send(429, { error: { code: 429, message: 'quota' } });
+    if (k.includes('VALID') || k.includes('RUSAK')) return send(200, { name: 'models/gemini-2.5-flash' });
+    return send(400, { error: { code: 400, message: 'API key not valid', status: 'INVALID_ARGUMENT' } });
+  });
+  await new Promise((resolve) => fakeGemini.listen(0, '127.0.0.1', resolve));
+  fakeGeminiUrl = `http://127.0.0.1:${fakeGemini.address().port}`;
+
   server = spawn(process.execPath, ['src/server.js'], {
     cwd: root,
     env: {
@@ -67,6 +95,7 @@ before(async () => {
       GOOGLE_API_KEY: '',
       ANTHROPIC_API_KEY: '', // paksa mode mock
       DATABASE_URL: TEST_DB,
+      GEMINI_BASE_URL: fakeGeminiUrl,
       UPLOAD_DIR: path.join(tmp, 'uploads'),
       ADMIN_CODE,
       GURU_CODE,
@@ -88,6 +117,7 @@ after(async () => {
     server.kill();
   });
   await testPool.end();
+  await new Promise((resolve) => fakeGemini.close(resolve));
   try {
     fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   } catch {
@@ -393,7 +423,7 @@ test('laporan tidak error walau data mistakes rusak atau berisi kunci aneh', asy
   const uid = reg.body.user.id;
   for (const m of ['[null]', '{"a":1}', 'bukan json', '[{"category":"constructor"},{"category":"__proto__"},{"category":"Harakat"}]'])
     await testPool.query(
-      'INSERT INTO corrections (user_id, image_path, score, total_words, correct_words, mistakes) VALUES ($1,$2,50,10,5,$3)',
+      'INSERT INTO corrections (user_id, image_path, score, total_words, correct_words, mistakes) VALUES (?,?,50,10,5,?)',
       [uid, 'x.png', m]
     );
   const r = await call('/api/report', { token: reg.body.token });
@@ -411,4 +441,131 @@ test('kuis dinilai di server dan tidak membocorkan kunci jawaban', async () => {
   assert.equal(r.status, 201);
   assert.equal(r.body.score, 0);
   assert.equal((await call('/api/lessons/abc', { token: t })).status, 404);
+});
+
+test('admin: API key Gemini - Connect memverifikasi ke Gemini, terenkripsi, tidak bocor utuh, satu key tersambung, hanya admin', async () => {
+  const admin = await withRole('adminkey', 'admin');
+  const guru = await withRole('gurukey', 'guru');
+  const siswa = await register('siswakey');
+  const url = '/api/admin/gemini-keys';
+  const K1 = 'AIzaVALID-satu-1234567890abcd';
+  const K2 = 'AIzaVALID-dua-0987654321wxyz';
+  const post = (json, p = url) => call(p, { method: 'POST', token: admin.token, json });
+  const patch = (id, json) => call(`${url}/${id}`, { method: 'PATCH', token: admin.token, json });
+
+  // Hanya admin
+  assert.equal((await call(url)).status, 401);
+  assert.equal((await call(url, { token: siswa })).status, 403);
+  assert.equal((await call(url, { token: guru.token })).status, 403);
+  assert.equal((await call(url, { method: 'POST', token: guru.token, json: { api_key: K1 } })).status, 403);
+
+  // Validasi input
+  assert.equal((await post({ api_key: '' })).status, 400);
+  assert.equal((await post({})).status, 400);
+  assert.equal((await post({ api_key: 'pendek' })).status, 400);
+  assert.equal((await post({ api_key: 'ada spasi di dalam VALID key yang panjang' })).status, 400);
+
+  // Key ditolak Gemini / kuota habis: tidak disimpan
+  const before = (await call(url, { token: admin.token })).body.keys.length;
+  const bad = await post({ api_key: 'AIzaSALAH-key-1234567890abcd' });
+  assert.equal(bad.status, 400);
+  assert.match(bad.body.message, /ditolak/i);
+  assert.equal((await post({ api_key: 'AIzaKUOTA-key-1234567890abcd' })).status, 429);
+  assert.equal((await call(url, { token: admin.token })).body.keys.length, before);
+
+  // Connect: key valid langsung tersambung (aktif), hanya 4 karakter terakhir yang kembali
+  const a = await post({ api_key: K1 });
+  assert.equal(a.status, 201);
+  assert.equal(a.body.is_active, true);
+  assert.equal(a.body.model, 'gemini-2.5-flash');
+  assert.equal(a.body.key_hint, '••••abcd');
+  assert.ok(!JSON.stringify(a.body).includes('AIza'));
+
+  // Di database tersimpan terenkripsi, bukan teks asli
+  const [[row]] = await testPool.query('SELECT api_key_enc FROM gemini_keys WHERE id = ?', [a.body.id]);
+  assert.ok(!row.api_key_enc.includes('AIza') && !row.api_key_enc.includes(K1));
+
+  // Connect key kedua -> yang pertama otomatis terputus
+  const b = await post({ api_key: K2 });
+  assert.equal(b.body.is_active, true);
+  const list = await call(url, { token: admin.token });
+  assert.equal(list.status, 200);
+  assert.equal(list.body.model, 'gemini-2.5-flash');
+  assert.ok(!JSON.stringify(list.body).includes('AIza'));
+  assert.equal(list.body.keys.filter((k) => k.is_active).length, 1);
+  assert.equal(list.body.keys.find((k) => k.id === a.body.id).is_active, false);
+
+  // Connect ulang key pertama lewat tombol di baris; putuskan
+  const re = await post({}, `${url}/${a.body.id}/connect`);
+  assert.equal(re.status, 200);
+  assert.equal(re.body.is_active, true);
+  assert.equal((await call(url, { token: admin.token })).body.keys.find((k) => k.id === b.body.id).is_active, false);
+  assert.equal((await post({}, `${url}/999999999/connect`)).status, 404);
+  const off = await patch(a.body.id, { is_active: false });
+  assert.equal(off.body.is_active, false);
+
+  // Ubah label; ganti key harus valid
+  const upd = await patch(a.body.id, { api_key: K2 });
+  assert.equal(upd.status, 200);
+  assert.equal(upd.body.key_hint, '••••wxyz');
+  assert.equal((await patch(a.body.id, { api_key: 'AIzaSALAH-key-1234567890abcd' })).status, 400);
+  assert.equal((await patch(a.body.id, { api_key: 'x' })).status, 400);
+  assert.equal((await call(url, { token: admin.token })).body.keys.find((k) => k.id === a.body.id).key_hint, '••••wxyz');
+
+  // Hapus
+  assert.equal((await call(`${url}/${a.body.id}`, { method: 'DELETE', token: admin.token })).status, 200);
+  assert.equal((await call(`${url}/${a.body.id}`, { method: 'DELETE', token: admin.token })).status, 404);
+  assert.equal((await call(`${url}/${b.body.id}`, { method: 'DELETE', token: admin.token })).status, 200);
+  assert.equal((await call(`${url}/abc`, { method: 'DELETE', token: admin.token })).status, 404);
+});
+
+test('pemakaian Gemini dicatat (token, gagal) dan status/chart bisa dilihat semua peran tanpa membocorkan key', async () => {
+  const admin = await withRole('adminusage', 'admin');
+  const guru = await withRole('guruusage', 'guru');
+  const siswa = await register('siswausage');
+  const J = (token, json, method = 'POST', p = '/api/admin/gemini-keys') => call(p, { method, token, json });
+  const usage = (token) => call('/api/gemini/usage?days=7', { token });
+
+  // Semua peran boleh melihat; tanpa token ditolak
+  assert.equal((await call('/api/gemini/status')).status, 401);
+  assert.equal((await call('/api/gemini/usage')).status, 401);
+  for (const t of [admin.token, guru.token, siswa]) {
+    const st = await call('/api/gemini/status', { token: t });
+    assert.equal(st.status, 200);
+    assert.equal(st.body.model, 'gemini-2.5-flash');
+    assert.ok(!JSON.stringify(st.body).includes('AIza'));
+  }
+  const base = (await usage(siswa)).body;
+  assert.equal(base.series.length, 7);
+
+  const k = await J(admin.token, { api_key: 'AIzaVALID-usage-1234567890abcd' });
+  assert.equal(k.status, 201);
+  try {
+    const st = await call('/api/gemini/status', { token: siswa });
+    assert.deepEqual([st.body.connected, st.body.source], [true, 'admin']);
+
+    // Koreksi memakai Gemini (palsu) -> tercatat sukses beserta token
+    const ok = await call('/api/corrections', { method: 'POST', token: siswa, form: photoForm() });
+    assert.equal(ok.status, 201);
+    assert.equal(ok.body.score, 90);
+    const after = (await usage(guru.token)).body;
+    assert.equal(after.totals.requests, base.totals.requests + 1);
+    assert.equal(after.totals.tokens, base.totals.tokens + 120);
+    assert.equal(after.totals.errors, base.totals.errors);
+    assert.equal(after.series.at(-1).requests, base.series.at(-1).requests + 1);
+
+    // Key yang tiba-tiba gagal (500 dari Gemini) -> tercatat sebagai gagal, pengguna dapat pesan aman
+    const swap = await call(`/api/admin/gemini-keys/${k.body.id}`, {
+      method: 'PATCH', token: admin.token, json: { api_key: 'AIzaRUSAK-1234567890abcdefgh' },
+    });
+    assert.equal(swap.status, 200);
+    const fail = await call('/api/corrections', { method: 'POST', token: siswa, form: photoForm() });
+    assert.equal(fail.status, 500);
+    const end = (await usage(admin.token)).body;
+    assert.equal(end.totals.requests, base.totals.requests + 2);
+    assert.equal(end.totals.errors, base.totals.errors + 1);
+    assert.ok(!JSON.stringify(end).includes('AIza'));
+  } finally {
+    await call(`/api/admin/gemini-keys/${k.body.id}`, { method: 'DELETE', token: admin.token });
+  }
 });

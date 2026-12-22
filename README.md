@@ -1,9 +1,9 @@
 # QalaMu Backend
 
-REST API (Node.js + Express + PostgreSQL) untuk aplikasi QalaMu.
+REST API (Node.js + Express + MySQL) untuk aplikasi QalaMu.
 
 ## Persyaratan
-Node.js **22.13 atau lebih baru** dan **PostgreSQL 14+**.
+Node.js **22.13 atau lebih baru** dan **MySQL 8.0+** (atau MariaDB 10.5+).
 
 ## Menjalankan
 ```bash
@@ -60,8 +60,8 @@ Untuk disk permanen, arahkan `UPLOAD_DIR` ke folder di disk tersebut; folder ind
 
 ## Tes otomatis
 ```bash
-createdb qalamu_test    # database KOSONG khusus tes
-TEST_DATABASE_URL=postgresql://USER:SANDI@localhost:5432/qalamu_test npm test
+mysql -u root -p -e "CREATE DATABASE qalamu_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"   # database KOSONG khusus tes
+TEST_DATABASE_URL=mysql://USER:SANDI@localhost:3306/qalamu_test npm test
 ```
 Tes wajib memakai `TEST_DATABASE_URL` (tidak pernah membaca `.env`) dan folder upload sementara, jadi data asli tidak tersentuh.
 

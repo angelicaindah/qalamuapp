@@ -46,6 +46,7 @@ app.use('/api/videos', require('./routes/videos'));
 app.use('/api/lessons', require('./routes/lessons'));
 app.use('/api/guru', require('./routes/guru'));
 app.use('/api/admin', require('./routes/admin'));
+app.use('/api/gemini', require('./routes/gemini'));
 
 app.get('*', (req, res, next) => {
   if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) return next();
@@ -74,7 +75,7 @@ app.use((err, req, res, next) => {
           : 'Gagal mengunggah file',
     });
   if (err.code === '23505') return res.status(409).json({ message: 'Data sudah ada (duplikat)' });
-  if (err.expose) return res.status(400).json({ message: err.message });
+  if (err.expose) return res.status(err.httpStatus || 400).json({ message: err.message });
   console.error(err);
   res.status(500).json({ message: 'Terjadi kesalahan pada server' });
 });
@@ -92,6 +93,6 @@ initDb()
     process.on('SIGTERM', shutdown);
     process.on('SIGINT', shutdown);
   })
-  .catch((err) => { console.error('Gagal koneksi PostgreSQL:', err); process.exit(1); });
+  .catch((err) => { console.error('Gagal koneksi database MySQL:', err); process.exit(1); });
 
 process.on('unhandledRejection', (err) => console.error('Promise tidak tertangani:', err));

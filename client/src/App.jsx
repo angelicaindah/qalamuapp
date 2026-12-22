@@ -9,6 +9,7 @@ import {
   User,
   Users,
   Shield,
+  KeyRound,
   LogOut,
   Menu,
   X,
@@ -24,6 +25,7 @@ import KelasVideo from './pages/KelasVideo';
 import Materi from './pages/Materi';
 import GuruPanel from './pages/GuruPanel';
 import AdminPanel from './pages/AdminPanel';
+import ApiKeyGemini from './pages/ApiKeyGemini';
 
 const ROLE_LABEL = { siswa: 'Siswa', guru: 'Guru', admin: 'Admin' };
 
@@ -48,6 +50,7 @@ function SinglePageWorkspace() {
     { id: 'video', label: 'Kelas Video', icon: Video, show: true },
     { id: 'guru', label: 'Pantau Siswa', icon: Users, show: isGuru },
     { id: 'admin', label: 'Kelola Akun', icon: Shield, show: isAdmin },
+    { id: 'apikey', label: 'API Key Gemini', icon: KeyRound, show: true },
     { id: 'profil', label: 'Profil & Laporan', icon: User, show: true },
   ].filter((m) => m.show);
 
@@ -146,6 +149,7 @@ function SinglePageWorkspace() {
         {tab === 'video' && <KelasVideo />}
         {tab === 'guru' && isGuru && <GuruPanel />}
         {tab === 'admin' && isAdmin && <AdminPanel />}
+        {tab === 'apikey' && <ApiKeyGemini />}
         {tab === 'profil' && <Profil />}
       </main>
     </div>

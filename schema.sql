@@ -1,84 +1,107 @@
-CREATE TABLE IF NOT EXISTS users (
-  id SERIAL PRIMARY KEY,
-  name TEXT NOT NULL,
-  email TEXT NOT NULL UNIQUE,
-  password_hash TEXT NOT NULL,
-  username TEXT UNIQUE,
-  gender TEXT CHECK (gender IN ('laki-laki', 'perempuan')),
-  role TEXT NOT NULL DEFAULT 'siswa' CHECK (role IN ('siswa', 'guru', 'admin')),
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+-- QalaMu - skema MySQL 8.0+ (aman dijalankan berulang kali; dipakai server saat start dan oleh npm run db:setup)
+-- Database harus memakai utf8mb4 (untuk huruf Arab dan harakat): CREATE DATABASE qalamu CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
--- Migrasi database lama ('dosen'/'user' -> 'guru'/'siswa'). Hanya berjalan bila constraint lama masih ada,
--- sehingga restart server tidak mengunci tabel users dan aman dijalankan beberapa instance sekaligus.
-DO $$
-DECLARE def text;
-BEGIN
-  SELECT pg_get_constraintdef(oid) INTO def
-    FROM pg_constraint WHERE conname = 'users_role_check' AND conrelid = 'users'::regclass;
-  IF def IS NULL OR def NOT LIKE '%siswa%' THEN
-    ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
-    UPDATE users SET role = 'guru' WHERE role = 'dosen';
-    UPDATE users SET role = 'siswa' WHERE role = 'user';
-    ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('siswa', 'guru', 'admin'));
-  END IF;
-END $$;
-ALTER TABLE users ALTER COLUMN role SET DEFAULT 'siswa';
+CREATE TABLE IF NOT EXISTS users (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(255) NOT NULL,
+  email VARCHAR(255) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  -- Kolasi *_ci membuat nama pengguna unik tanpa peduli huruf besar/kecil (sama dengan pemeriksaan di API)
+  username VARCHAR(100) UNIQUE,
+  gender VARCHAR(20),
+  role VARCHAR(20) NOT NULL DEFAULT 'siswa',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT users_gender_check CHECK (gender IN ('laki-laki', 'perempuan')),
+  CONSTRAINT users_role_check CHECK (role IN ('siswa', 'guru', 'admin')),
+  INDEX idx_users_role (role)
+) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS corrections (
-  id SERIAL PRIMARY KEY,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  image_path TEXT NOT NULL,
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  image_path VARCHAR(255) NOT NULL,
   recognized_text TEXT,
   corrected_text TEXT,
   feedback TEXT,
-  score INTEGER,
-  total_words INTEGER,
-  correct_words INTEGER,
-  mistakes TEXT,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+  score INT,
+  total_words INT,
+  correct_words INT,
+  mistakes MEDIUMTEXT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_corrections_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  INDEX idx_corrections_user (user_id, id)
+) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS reminders (
-  id SERIAL PRIMARY KEY,
+  id INT AUTO_INCREMENT PRIMARY KEY,
   arabic TEXT NOT NULL,
   latin TEXT NOT NULL,
   translation TEXT NOT NULL,
-  source TEXT
-);
+  source VARCHAR(255)
+) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS videos (
-  id SERIAL PRIMARY KEY,
-  title TEXT NOT NULL,
-  file_path TEXT,
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  title VARCHAR(255) NOT NULL,
+  file_path VARCHAR(255),
   link_url TEXT,
-  mime TEXT,
-  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+  mime VARCHAR(100),
+  created_by INT,
+  duration_seconds INT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_videos_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+  INDEX idx_videos_created (created_at, id)
+) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS quiz_results (
-  id SERIAL PRIMARY KEY,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  chapter_id INTEGER NOT NULL,
-  chapter_title TEXT NOT NULL,
-  score INTEGER NOT NULL,
-  correct INTEGER NOT NULL,
-  total INTEGER NOT NULL,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  chapter_id INT NOT NULL,
+  chapter_title VARCHAR(255) NOT NULL,
+  score INT NOT NULL,
+  correct INT NOT NULL,
+  total INT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_quiz_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  INDEX idx_quiz_results_user (user_id)
+) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-ALTER TABLE videos ADD COLUMN IF NOT EXISTS duration_seconds INTEGER;
+-- API key Gemini yang dikelola admin (key disimpan terenkripsi; hanya satu yang aktif)
+CREATE TABLE IF NOT EXISTS gemini_keys (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  api_key_enc TEXT NOT NULL,
+  key_last4 VARCHAR(8) NOT NULL,
+  is_active TINYINT(1) NOT NULL DEFAULT 0,
+  created_by INT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_gemini_keys_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
--- Nama pengguna unik tanpa peduli huruf besar/kecil (sama dengan pemeriksaan di API)
-DO $$
-BEGIN
-  CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_uq ON users (LOWER(username));
-EXCEPTION WHEN unique_violation THEN
-  RAISE NOTICE 'Indeks users_username_lower_uq dilewati: ada nama pengguna ganda (beda huruf besar/kecil). Rapikan datanya lalu jalankan ulang.';
-END $$;
+-- Catatan setiap pemanggilan Gemini (untuk chart pemakaian). key_id NULL = key dari .env
+CREATE TABLE IF NOT EXISTS gemini_usage (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  key_id INT,
+  user_id INT,
+  model VARCHAR(60) NOT NULL,
+  prompt_tokens INT NOT NULL DEFAULT 0,
+  output_tokens INT NOT NULL DEFAULT 0,
+  total_tokens INT NOT NULL DEFAULT 0,
+  ok TINYINT(1) NOT NULL DEFAULT 1,
+  status_code INT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_usage_key FOREIGN KEY (key_id) REFERENCES gemini_keys(id) ON DELETE SET NULL,
+  CONSTRAINT fk_usage_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
+  INDEX idx_usage_created (created_at)
+) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE INDEX IF NOT EXISTS idx_users_role ON users(role);
-CREATE INDEX IF NOT EXISTS idx_corrections_user ON corrections(user_id, id DESC);
-CREATE INDEX IF NOT EXISTS idx_quiz_results_user ON quiz_results(user_id);
-CREATE INDEX IF NOT EXISTS idx_videos_created ON videos(created_at DESC, id DESC);
+-- Migrasi data lama ('dosen'/'user' -> 'guru'/'siswa'); tidak berbuat apa-apa bila sudah bersih
+UPDATE users SET role = 'guru' WHERE role = 'dosen';
+UPDATE users SET role = 'siswa' WHERE role = 'user';
+
+-- View agar guru & siswa mudah dilihat terpisah
+CREATE OR REPLACE VIEW guru AS
+  SELECT id, name, email, username, gender, created_at FROM users WHERE role = 'guru';
+
+CREATE OR REPLACE VIEW siswa AS
+  SELECT id, name, email, username, gender, created_at FROM users WHERE role = 'siswa';

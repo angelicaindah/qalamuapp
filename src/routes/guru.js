@@ -10,8 +10,8 @@ router.get('/students', async (req, res, next) => {
   try {
     const rows = await db.all(
       `SELECT u.id, u.name, u.email, u.username,
-              COUNT(c.id)::int AS total_corrections,
-              ROUND(AVG(c.score))::int AS average_score
+              CAST(COUNT(c.id) AS SIGNED) AS total_corrections,
+              CAST(ROUND(AVG(c.score)) AS SIGNED) AS average_score
        FROM users u
        LEFT JOIN corrections c ON c.user_id = u.id
        WHERE u.role = 'siswa'
