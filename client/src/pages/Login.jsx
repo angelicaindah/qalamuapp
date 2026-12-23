@@ -33,8 +33,12 @@ const ROLES = [
 ];
 
 export default function Login() {
+  // Pintu khusus admin: /login?panel=pengelola
+  const adminMode = new URLSearchParams(window.location.search).get('panel') === 'pengelola';
+  const visibleRoles = ROLES.filter((r) => (r.id === 'admin') === adminMode);
+
   const [mode, setMode] = useState('login');
-  const [role, setRole] = useState('siswa');
+  const [role, setRole] = useState(adminMode ? 'admin' : 'siswa');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -141,7 +145,7 @@ export default function Login() {
             <span className="inline-flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-amberbrand-400" /> Didukung Gemini Multimodal
             </span>
-            <span>3 Role Terintegrasi</span>
+            <span>Koreksi &amp; Materi</span>
           </div>
         </div>
 
@@ -180,8 +184,8 @@ export default function Login() {
           </div>
 
           {/* Role Selector Cards */}
-          <div className="grid grid-cols-3 gap-2.5 mb-5">
-            {ROLES.map(({ id, label, icon: Icon }) => {
+          <div className={`grid gap-2.5 mb-5 ${adminMode ? 'grid-cols-1' : 'grid-cols-2'}`}>
+            {visibleRoles.map(({ id, label, icon: Icon }) => {
               const active = role === id;
               return (
                 <button
@@ -311,28 +315,33 @@ export default function Login() {
               <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2.5 text-center">
                 Isi Cepat Akun Demo
               </p>
-              <div className="grid grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  onClick={() => fillDemo('siswa')}
-                  className="py-1.5 px-2 rounded-xl bg-cream hover:bg-tealbrand-50 border border-[#E6DFD1] text-[11px] font-semibold text-navy hover:text-tealbrand-700 transition"
-                >
-                  Demo Siswa
-                </button>
-                <button
-                  type="button"
-                  onClick={() => fillDemo('guru')}
-                  className="py-1.5 px-2 rounded-xl bg-cream hover:bg-amberbrand-100 border border-[#E6DFD1] text-[11px] font-semibold text-navy transition"
-                >
-                  Demo Guru
-                </button>
-                <button
-                  type="button"
-                  onClick={() => fillDemo('admin')}
-                  className="py-1.5 px-2 rounded-xl bg-cream hover:bg-slate-100 border border-[#E6DFD1] text-[11px] font-semibold text-navy transition"
-                >
-                  Demo Admin
-                </button>
+              <div className={`grid gap-2 ${adminMode ? 'grid-cols-1' : 'grid-cols-2'}`}>
+                {adminMode ? (
+                  <button
+                    type="button"
+                    onClick={() => fillDemo('admin')}
+                    className="py-1.5 px-2 rounded-xl bg-cream hover:bg-slate-100 border border-[#E6DFD1] text-[11px] font-semibold text-navy transition"
+                  >
+                    Demo Admin
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => fillDemo('siswa')}
+                      className="py-1.5 px-2 rounded-xl bg-cream hover:bg-tealbrand-50 border border-[#E6DFD1] text-[11px] font-semibold text-navy hover:text-tealbrand-700 transition"
+                    >
+                      Demo Siswa
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => fillDemo('guru')}
+                      className="py-1.5 px-2 rounded-xl bg-cream hover:bg-amberbrand-100 border border-[#E6DFD1] text-[11px] font-semibold text-navy transition"
+                    >
+                      Demo Guru
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           )}

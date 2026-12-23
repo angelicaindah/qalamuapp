@@ -30,11 +30,20 @@ router.get('/students/:id/corrections', async (req, res, next) => {
     const student = await db.get("SELECT id FROM users WHERE id = $1 AND role = 'siswa'", [req.params.id]);
     if (!student) return res.status(404).json({ message: 'Siswa tidak ditemukan' });
     const rows = await db.all(
-      `SELECT id, recognized_text, corrected_text, score, feedback, created_at
+      `SELECT id, recognized_text, corrected_text, score, feedback, total_words, correct_words, mistakes, created_at
        FROM corrections WHERE user_id = $1 ORDER BY id DESC LIMIT 20`,
       [req.params.id]
     );
-    res.json(rows);
+    // kolom mistakes disimpan sebagai teks JSON, diubah kembali menjadi daftar
+    res.json(rows.map((r) => {
+      let mistakes = [];
+      try {
+        mistakes = JSON.parse(r.mistakes || '[]');
+      } catch {
+        mistakes = [];
+      }
+      return { ...r, mistakes };
+    }));
   } catch (err) {
     next(err);
   }

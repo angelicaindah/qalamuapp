@@ -9,6 +9,7 @@ import {
   User,
   Users,
   Shield,
+  Bot,
   LogOut,
   Menu,
   X,
@@ -24,6 +25,7 @@ import KelasVideo from './pages/KelasVideo';
 import Materi from './pages/Materi';
 import GuruPanel from './pages/GuruPanel';
 import AdminPanel from './pages/AdminPanel';
+import Advisor from './pages/Advisor';
 
 const ROLE_LABEL = { siswa: 'Siswa', guru: 'Guru', admin: 'Admin' };
 
@@ -46,6 +48,7 @@ function SinglePageWorkspace() {
     { id: 'riwayat', label: 'Riwayat', icon: Clock, show: true },
     { id: 'materi', label: 'Materi', icon: BookOpen, show: true },
     { id: 'video', label: 'Kelas Video', icon: Video, show: true },
+    { id: 'advisor', label: 'AI Advisor', icon: Bot, show: true },
     { id: 'guru', label: 'Pantau Siswa', icon: Users, show: isGuru },
     { id: 'admin', label: 'Kelola Akun', icon: Shield, show: isAdmin },
     { id: 'profil', label: 'Profil & Laporan', icon: User, show: true },
@@ -144,6 +147,7 @@ function SinglePageWorkspace() {
         {tab === 'riwayat' && <Riwayat />}
         {tab === 'materi' && <Materi onNavigate={selectTab} />}
         {tab === 'video' && <KelasVideo />}
+        {tab === 'advisor' && <Advisor />}
         {tab === 'guru' && isGuru && <GuruPanel />}
         {tab === 'admin' && isAdmin && <AdminPanel />}
         {tab === 'profil' && <Profil />}
