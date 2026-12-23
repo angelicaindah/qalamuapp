@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pencil, Search, Clock, Video, Users, Shield, Sparkles, BookOpen } from 'lucide-react';
+import { Pencil, Search, Clock, Video, Users, Shield, Sparkles, BookOpen, Bot } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
@@ -58,7 +58,7 @@ export default function Dashboard({ onNavigate }) {
 
       {/* Quick Action Cards */}
       <div>
-        <h3 className="font-display text-sm font-bold text-navy mb-3">Akses Cepat Menu</h3>
+        <h3 className="font-display text-sm font-bold text-navy mb-3">Menu Akses Cepat</h3>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">
           <button
             type="button"
@@ -127,6 +127,20 @@ export default function Dashboard({ onNavigate }) {
             <div>
               <p className="font-display text-sm font-bold text-navy">Laporan Skor</p>
               <p className="text-[11px] text-slate-500">Statistik per kategori</p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate('advisor')}
+            className="bg-white border border-[#EAE3D5] hover:border-tealbrand-500 rounded-2xl p-4 flex flex-col items-start gap-2.5 text-left transition"
+          >
+            <span className="w-10 h-10 rounded-xl bg-amberbrand-100 text-amberbrand-600 flex items-center justify-center">
+              <Bot className="w-5 h-5" />
+            </span>
+            <div>
+              <p className="font-display text-sm font-bold text-navy">AI Advisor</p>
+              <p className="text-[11px] text-slate-500">Tanya seputar aplikasi</p>
             </div>
           </button>
 
