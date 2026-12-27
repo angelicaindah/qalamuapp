@@ -50,4 +50,22 @@ router.delete('/users/:id', async (req, res, next) => {
   }
 });
 
+router.get('/validations', async (req, res, next) => {
+  try {
+    const rows = await db.all(
+      `SELECT DISTINCT ON (v.correction_id)
+              v.correction_id, v.created_at, s.name AS siswa, g.name AS guru,
+              v.decision, v.skor_baca, v.skor_koreksi, v.skor_penjelasan, v.notes
+       FROM expert_validations v
+       JOIN corrections c ON c.id = v.correction_id
+       JOIN users s ON s.id = c.user_id
+       LEFT JOIN users g ON g.id = v.guru_id
+       WHERE c.ai_model IS DISTINCT FROM 'mock'
+       ORDER BY v.correction_id, v.id DESC`
+    );
+    res.json(rows);
+  } catch (err) {
+    next(err);
+  }
+});
 module.exports = router;

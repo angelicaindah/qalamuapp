@@ -26,6 +26,7 @@ import KelasVideo from './pages/KelasVideo';
 import Materi from './pages/Materi';
 import GuruPanel from './pages/GuruPanel';
 import Validasi from './pages/Validasi';
+import RekapValidasi from './pages/RekapValidasi';
 import AdminPanel from './pages/AdminPanel';
 import Advisor from './pages/Advisor';
 
@@ -53,6 +54,7 @@ function SinglePageWorkspace() {
     { id: 'advisor', label: 'AI Advisor', icon: Bot, show: true },
     { id: 'guru', label: 'Pantau Siswa', icon: Users, show: isGuru },
     { id: 'validasi', label: 'Validasi Koreksi', icon: ClipboardCheck, show: user.role === 'guru' },
+    { id: 'rekap', label: 'Rekap Validasi', icon: ClipboardCheck, show: isAdmin },
     { id: 'admin', label: 'Kelola Akun', icon: Shield, show: isAdmin },
     { id: 'profil', label: 'Profil & Laporan', icon: User, show: true },
   ].filter((m) => m.show);
@@ -153,6 +155,7 @@ function SinglePageWorkspace() {
         {tab === 'advisor' && <Advisor />}
         {tab === 'guru' && user.role === 'guru' && <GuruPanel />}
         {tab === 'validasi' && user.role === 'guru' && <Validasi />}
+        {tab === 'rekap' && isAdmin && <RekapValidasi />}
         {tab === 'admin' && isAdmin && <AdminPanel />}
         {tab === 'profil' && <Profil />}
       </main>
