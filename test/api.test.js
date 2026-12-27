@@ -412,3 +412,30 @@ test('kuis dinilai di server dan tidak membocorkan kunci jawaban', async () => {
   assert.equal(r.body.score, 0);
   assert.equal((await call('/api/lessons/abc', { token: t })).status, 404);
 });
+
+test('expert judgement: hanya guru yang menilai, hasil AI utuh, riwayat terkunci', async () => {
+  const siswa = await register('dinilai');
+  const reg = await call('/api/auth/register', {
+    method: 'POST',
+    json: { name: 'Guru Uji', email: `guruuji-${runId}@mail.com`, password: 'Rahasia123', role: 'guru', admin_code: GURU_CODE },
+  });
+  assert.equal(reg.status, 201, JSON.stringify(reg.body));
+  const guru = reg.body.token;
+  const up = await call('/api/corrections', { method: 'POST', token: siswa, form: photoForm() });
+  const url = `/api/guru/reviews/${up.body.id}`;
+  const nilai = { decision: 'revisi', skor_baca: 4, skor_koreksi: 2, skor_penjelasan: 3, final_text: 'ذَهَبَ' };
+
+  assert.equal((await call(url, { token: siswa })).status, 403);
+  assert.equal((await call(url, { method: 'POST', token: siswa, json: nilai })).status, 403);
+  assert.equal((await call(`${url}/image`, { token: guru })).status, 200);
+  assert.equal((await call(url, { method: 'POST', token: guru, json: { ...nilai, skor_baca: 5 } })).status, 400);
+  assert.equal((await call(url, { method: 'POST', token: guru, json: { ...nilai, final_text: '' } })).status, 400);
+  assert.equal((await call(url, { method: 'POST', token: guru, json: nilai })).status, 201);
+
+  const mine = await call(`/api/corrections/${up.body.id}`, { token: siswa });
+  assert.equal(mine.body.validation.decision, 'revisi');
+  assert.equal(mine.body.corrected_text, up.body.corrected_text);
+  assert.equal((await call(`/api/corrections/${up.body.id}`, { method: 'DELETE', token: siswa })).status, 409);
+  const done = await call('/api/guru/reviews?status=done', { token: guru });
+  assert.ok(done.body.some((r) => r.id === up.body.id));
+});

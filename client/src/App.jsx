@@ -9,6 +9,7 @@ import {
   User,
   Users,
   Shield,
+  ClipboardCheck,
   Bot,
   LogOut,
   Menu,
@@ -24,6 +25,7 @@ import Profil from './pages/Profil';
 import KelasVideo from './pages/KelasVideo';
 import Materi from './pages/Materi';
 import GuruPanel from './pages/GuruPanel';
+import Validasi from './pages/Validasi';
 import AdminPanel from './pages/AdminPanel';
 import Advisor from './pages/Advisor';
 
@@ -50,6 +52,7 @@ function SinglePageWorkspace() {
     { id: 'video', label: 'Kelas Video', icon: Video, show: true },
     { id: 'advisor', label: 'AI Advisor', icon: Bot, show: true },
     { id: 'guru', label: 'Pantau Siswa', icon: Users, show: isGuru },
+    { id: 'validasi', label: 'Validasi Koreksi', icon: ClipboardCheck, show: user.role === 'guru' },
     { id: 'admin', label: 'Kelola Akun', icon: Shield, show: isAdmin },
     { id: 'profil', label: 'Profil & Laporan', icon: User, show: true },
   ].filter((m) => m.show);
@@ -141,14 +144,15 @@ function SinglePageWorkspace() {
           <h1 className="font-display text-xl sm:text-2xl font-bold text-navy">{activeMenu.label}</h1>
           <span className="text-xs text-slate-400 hidden sm:inline">QalaMu Workspace</span>
         </div>
-
+        
         {tab === 'dashboard' && <Dashboard onNavigate={selectTab} />}
         {tab === 'koreksi' && <Koreksi />}
         {tab === 'riwayat' && <Riwayat />}
         {tab === 'materi' && <Materi onNavigate={selectTab} />}
         {tab === 'video' && <KelasVideo />}
         {tab === 'advisor' && <Advisor />}
-        {tab === 'guru' && isGuru && <GuruPanel />}
+        {tab === 'guru' && user.role === 'guru' && <GuruPanel />}
+        {tab === 'validasi' && user.role === 'guru' && <Validasi />}
         {tab === 'admin' && isAdmin && <AdminPanel />}
         {tab === 'profil' && <Profil />}
       </main>

@@ -101,3 +101,21 @@ CREATE OR REPLACE VIEW guru AS
 
 CREATE OR REPLACE VIEW siswa AS
   SELECT id, name, email, username, gender, created_at FROM users WHERE role = 'siswa';
+
+-- Expert Judgement: penilaian guru atas koreksi AI. Hasil AI di tabel corrections tidak pernah ditimpa;
+-- setiap penilaian ulang menjadi baris baru sehingga riwayatnya tetap ada.
+ALTER TABLE corrections ADD COLUMN IF NOT EXISTS ai_model TEXT;
+CREATE TABLE IF NOT EXISTS expert_validations (
+  id SERIAL PRIMARY KEY,
+  correction_id INTEGER NOT NULL REFERENCES corrections(id) ON DELETE CASCADE,
+  guru_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  decision TEXT NOT NULL CHECK (decision IN ('disetujui', 'revisi', 'ditolak')),
+  skor_baca INTEGER NOT NULL CHECK (skor_baca BETWEEN 1 AND 4),
+  skor_koreksi INTEGER NOT NULL CHECK (skor_koreksi BETWEEN 1 AND 4),
+  skor_penjelasan INTEGER NOT NULL CHECK (skor_penjelasan BETWEEN 1 AND 4),
+  final_text TEXT,
+  missed TEXT,
+  notes TEXT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_validations_correction ON expert_validations(correction_id, id DESC);

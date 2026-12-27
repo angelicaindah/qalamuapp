@@ -246,6 +246,7 @@ export default function Koreksi() {
           )}
 
           {result.feedback && <p className="text-xs text-slate-600 leading-relaxed">{result.feedback}</p>}
+          <p className="text-xs text-slate-500">Belum divalidasi guru. Hasil validasi muncul di menu Riwayat.</p>
         </div>
       )}
 

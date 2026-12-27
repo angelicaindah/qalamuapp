@@ -23,6 +23,12 @@ function present(r) {
   return { ...r, mistakes, image_url: `/api/corrections/${r.id}/image` };
 }
 
+// Penilaian guru terbaru untuk sebuah koreksi (null bila belum divalidasi)
+const VALIDATION = `(SELECT json_build_object('decision', v.decision, 'final_text', v.final_text, 'missed', v.missed,
+    'notes', v.notes, 'created_at', v.created_at, 'guru_name', u.name)
+  FROM expert_validations v LEFT JOIN users u ON u.id = v.guru_id
+  WHERE v.correction_id = corrections.id ORDER BY v.id DESC LIMIT 1) AS validation`;
+
 // Jenis gambar ditentukan dari isi berkas (bukan dari klaim browser) agar sesuai dengan yang dikirim ke AI
 function sniffImage(buf) {
   if (buf.length >= 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])))
@@ -67,11 +73,11 @@ router.post('/', correctionLimiter, upload.single('image'), async (req, res) => 
 
     const created = await db.get(
       `INSERT INTO corrections
-         (user_id, image_path, recognized_text, corrected_text, feedback, score, total_words, correct_words, mistakes)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+         (user_id, image_path, recognized_text, corrected_text, feedback, score, total_words, correct_words, mistakes, ai_model)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
       [
         req.user.id, filename, result.recognized_text, result.corrected_text, result.feedback, result.score,
-        result.total_words, result.correct_words, JSON.stringify(result.mistakes),
+        result.total_words, result.correct_words, JSON.stringify(result.mistakes), result.ai_model,
       ]
     );
 
@@ -89,7 +95,7 @@ router.get('/', async (req, res, next) => {
     const rows = (
       await db.all(
         `SELECT id, image_path, recognized_text, corrected_text, feedback, score,
-                total_words, correct_words, mistakes, created_at
+                total_words, correct_words, mistakes, created_at, ${VALIDATION}
          FROM corrections WHERE user_id = $1 ORDER BY id DESC`,
         [req.user.id]
       )
@@ -118,7 +124,7 @@ router.get('/:id/image', async (req, res, next) => {
 router.get('/:id', async (req, res, next) => {
   try {
     const r = await db.get(
-      'SELECT * FROM corrections WHERE id = $1 AND user_id = $2',
+      `SELECT *, ${VALIDATION} FROM corrections WHERE id = $1 AND user_id = $2`,
       [req.params.id, req.user.id]
     );
     if (!r) return res.status(404).json({ message: 'Data tidak ditemukan' });
@@ -134,6 +140,8 @@ router.delete('/:id', async (req, res, next) => {
       'SELECT image_path FROM corrections WHERE id = $1 AND user_id = $2',
       [req.params.id, req.user.id]
     );
+    if (row && (await db.get('SELECT 1 FROM expert_validations WHERE correction_id = $1', [req.params.id])))
+      return res.status(409).json({ message: 'Koreksi yang sudah divalidasi guru tidak bisa dihapus' });
     const del = await db.query(
       'DELETE FROM corrections WHERE id = $1 AND user_id = $2',
       [req.params.id, req.user.id]

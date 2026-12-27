@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { api } from '../api/client';
 import DetailKoreksi from '../components/DetailKoreksi';
+import StatusValidasi from '../components/StatusValidasi';
 
 const SORTS = [
   { id: 'newest', label: 'Terbaru ke Terlama' },
@@ -49,6 +50,10 @@ export default function Riwayat() {
     return list.sort(sorters[sort]);
   }, [corrections, quizzes, sort, type]);
 
+  // Koreksi yang sudah divalidasi guru disimpan sebagai data dan tidak bisa dihapus
+  const locked = (r) => Boolean(r.detail?.validation);
+  const removable = items.filter((r) => !locked(r));
+
   const remove = async (r) => {
     if (!window.confirm('Hapus riwayat ini?')) return;
     setErr('');
@@ -61,10 +66,10 @@ export default function Riwayat() {
   };
 
   const removeAll = async () => {
-    if (!items.length || !window.confirm(`Hapus ${items.length} riwayat yang sedang ditampilkan?`)) return;
+    if (!removable.length || !window.confirm(`Hapus ${removable.length} riwayat yang sedang ditampilkan?`)) return;
     setErr('');
     let failed = 0;
-    for (const r of items) {
+    for (const r of removable) {
       try {
         await api(r.kind === 'koreksi' ? `/api/corrections/${r.id}` : `/api/lessons/results/${r.id}`, { method: 'DELETE' });
       } catch {
@@ -111,7 +116,7 @@ export default function Riwayat() {
                     aria-expanded={openKey === r.key} className="block w-full text-left cursor-pointer">
                     <p className="font-arabic text-lg text-navy truncate" dir="rtl">{r.corrected_text}</p>
                     <p className="text-[11px] text-slate-400 mt-1">
-                      Koreksi Tulisan · {fmtDate(r.created_at)} ·{' '}
+                      Koreksi Tulisan · {fmtDate(r.created_at)} · {locked(r) ? 'Tervalidasi' : 'Menunggu validasi'} ·{' '}
                       <span className="font-semibold text-tealbrand-700">{openKey === r.key ? 'Tutup detail' : 'Lihat detail'}</span>
                     </p>
                   </button>
@@ -126,14 +131,19 @@ export default function Riwayat() {
                 <span className="px-2.5 py-1 rounded-full bg-tealbrand-50 text-tealbrand-700 text-xs font-bold">
                   {r.kind === 'kuis' ? 'Nilai' : 'Skor'} {r.score}
                 </span>
-                <button type="button" onClick={() => remove(r)} title="Hapus riwayat" className="p-2 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 transition">
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                {!locked(r) && (
+                  <button type="button" onClick={() => remove(r)} title="Hapus riwayat" className="p-2 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 transition">
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
               </div>
               </div>
               {r.kind === 'koreksi' && openKey === r.key && (
                 <div className="mt-3 pt-3 border-t border-[#F0EAE0]">
-                  <DetailKoreksi data={r.detail} />
+                  <div className="space-y-3">
+                    <StatusValidasi validation={r.detail.validation} />
+                    <DetailKoreksi data={r.detail} />
+                  </div>
                 </div>
               )}
             </div>
