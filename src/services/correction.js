@@ -1,7 +1,7 @@
 // Menganalisis foto tulisan Arab. Jika GEMINI_API_KEY/ANTHROPIC_API_KEY kosong, pakai data mock.
 const { GoogleGenAI } = require('@google/genai');
 const Anthropic = require('@anthropic-ai/sdk');
-const { GEMINI_MODEL, getActiveKey, logUsage } = require('../geminiKeys');
+const { GEMINI_MODEL, getActiveKeyForUser, logUsage } = require('../geminiKeys');
 
 // Kategori kesalahan; dipakai juga oleh layar Laporan peningkatan
 const CATEGORIES = ['Harakat', 'Bentuk Huruf', 'Sambung Huruf', 'Ejaan'];
@@ -86,34 +86,92 @@ function normalizeResult(raw) {
   };
 }
 
+function aiError(httpStatus, message) {
+  const err = new Error(message);
+  err.expose = true;
+  err.httpStatus = httpStatus;
+  return err;
+}
+
+function toAiError(err, provider = 'Gemini') {
+  const status = Number(err?.status) || null;
+  if (status === 429) return aiError(429, `Kuota ${provider} habis atau terlalu banyak permintaan. Coba lagi nanti.`);
+  if (status === 503 || status === 504) return aiError(503, `Layanan ${provider} sedang tidak tersedia. Coba lagi beberapa detik.`);
+  if (status === 502) return aiError(502, `${provider} memberikan respons error. Coba lagi.`);
+  if (status === 401 || status === 403) return aiError(502, `API key ${provider} ditolak. Periksa kembali key lewat menu "API Key Gemini".`);
+  if (status === 404) return aiError(502, `Model ${provider} yang digunakan tidak tersedia untuk key ini.`);
+  if (status === 400) return aiError(502, 'Gambar tidak dapat diproses. Coba foto lain dengan pencahayaan dan kualitas lebih baik.');
+  if (status === 500) return aiError(502, `${provider} sedang mengalami error. Coba lagi.`);
+  return aiError(502, `Gagal terhubung ke ${provider}. Periksa koneksi server lalu coba lagi.`);
+}
+
+async function generateGemini(client, model, parts, usageBase) {
+  const attempts = 3;
+  let lastErr;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      const response = await client.models.generateContent({
+        model,
+        contents: [{ role: 'user', parts }],
+        config: { responseMimeType: 'application/json' },
+      });
+      await logUsage({ ...usageBase, usage: response.usageMetadata || {}, ok: true, statusCode: 200 });
+      return response;
+    } catch (err) {
+      const status = Number(err?.status) || null;
+      await logUsage({ ...usageBase, ok: false, statusCode: status });
+      lastErr = err;
+      const retryable = status === 429 || status === 502 || status === 503 || status === 504 || !status;
+      if (!retryable || attempt === attempts) break;
+      await new Promise((resolve) => setTimeout(resolve, attempt * 1200));
+    }
+  }
+  throw toAiError(lastErr, 'Gemini');
+}
+
 async function analyzeHandwriting(buffer, mimeType, { userId = null } = {}) {
-  // Prioritas: key aktif yang diatur admin (model dikunci gemini-2.5-flash), lalu GEMINI_API_KEY di .env
-  const active = await getActiveKey();
-  const adminKey = active ? active.key : null;
-  const geminiApiKey = adminKey || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+  // Prioritas: key aktif milik pengguna (model dikunci gemini-2.5-flash), lalu GEMINI_API_KEY di .env
+  const active = await getActiveKeyForUser(userId);
+  const userKey = active.key || null;
+  const geminiApiKey = userKey || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
   const anthropicApiKey = process.env.ANTHROPIC_API_KEY;
 
   if (!geminiApiKey && !anthropicApiKey) {
-    return {
-      ai_model: 'mock',
-      recognized_text: 'ذَهَبَ الْوَلَدُ سَرِيعًا إِلَى الْمَدْرَسَةُ',
-      corrected_text: 'ذَهَبَ الْوَلَدُ سَرِيعًا إِلَى الْمَدْرَسَةِ',
-      feedback: 'Mode mock: admin dapat mengisi API key Gemini lewat menu "API Key Gemini" untuk koreksi sungguhan.',
-      score: 80,
-      total_words: 5,
-      correct_words: 4,
-      mistakes: [
-        {
-          wrong: 'الْمَدْرَسَةُ',
-          correct: 'الْمَدْرَسَةِ',
-          explanation: 'Tambahkan kasrah di akhir kata, karena berada setelah huruf jar إِلَى.',
-          category: 'Harakat',
-        },
-      ],
-    };
+    // Mode mock hanya bila diminta eksplisit (uji coba/demo). Jangan mengembalikan
+    // skor palsu 80 di production/dev: lebih baik jelaskan bahwa API key belum ada.
+    if (process.env.ALLOW_MOCK === 'true') {
+      return {
+        ai_model: 'mock',
+        recognized_text: 'ذَهَبَ الْوَلَدُ سَرِيعًا إِلَى الْمَدْرَسَةُ',
+        corrected_text: 'ذَهَبَ الْوَلَدُ سَرِيعًا إِلَى الْمَدْرَسَةِ',
+        feedback: 'Mode contoh: akun Anda dapat mengisi API key Gemini lewat menu "API Key Gemini" untuk koreksi sungguhan.',
+        score: 80,
+        total_words: 5,
+        correct_words: 4,
+        mistakes: [
+          {
+            wrong: 'الْمَدْرَسَةُ',
+            correct: 'الْمَدْرَسَةِ',
+            explanation: 'Tambahkan kasrah di akhir kata, karena berada setelah huruf jar إِلَى.',
+            category: 'Harakat',
+          },
+        ],
+      };
+    }
+    const err = new Error(
+      active.error === 'decrypt_error'
+        ? 'API key Gemini Anda tersimpan tidak bisa dibuka (mungkin JWT_SECRET berubah). Masukkan ulang lewat menu "API Key Gemini".'
+        : active.error === 'no_user'
+          ? 'Sesi tidak valid. Silakan login ulang.'
+          : 'Anda belum menambahkan API key Gemini. Buka menu API Key Gemini, masukkan key, lalu klik Connect.'
+    );
+    err.expose = true;
+    err.httpStatus = 503;
+    throw err;
   }
 
   let text = '';
+  let ai_model;
 
   if (geminiApiKey) {
     const client = new GoogleGenAI({
@@ -122,62 +180,46 @@ async function analyzeHandwriting(buffer, mimeType, { userId = null } = {}) {
       ...(process.env.GEMINI_BASE_URL ? { httpOptions: { baseUrl: process.env.GEMINI_BASE_URL } } : {}),
     });
     // Model terbaik untuk OCR tulisan tangan Arab + analisis tata bahasa cepat & efisien
-    const model = adminKey ? GEMINI_MODEL : process.env.GEMINI_MODEL || GEMINI_MODEL;
-    const usageBase = { keyId: active ? active.id : null, userId, model };
+    const model = userKey ? GEMINI_MODEL : process.env.GEMINI_MODEL || GEMINI_MODEL;
+    const usageBase = { keyId: active.id || null, userId, model };
+    const response = await generateGemini(
+      client,
+      model,
+      [
+        { inlineData: { mimeType, data: buffer.toString('base64') } },
+        { text: PROMPT },
+      ],
+      usageBase
+    );
+    text = response.text || '';
+    ai_model = model;
+  } else {
+    ai_model = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
+    const client = new Anthropic({ apiKey: anthropicApiKey });
     let response;
     try {
-      response = await client.models.generateContent({
-      model,
-      contents: [
-        {
-          role: 'user',
-          parts: [
-            {
-              inlineData: {
-                mimeType,
-                data: buffer.toString('base64'),
+      response = await client.messages.create({
+        model: ai_model,
+        max_tokens: 1500,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'image',
+                source: { type: 'base64', media_type: mimeType, data: buffer.toString('base64') },
               },
-            },
-            { text: PROMPT },
-          ],
-        },
-      ],
-      config: {
-        responseMimeType: 'application/json',
-      },
+              { type: 'text', text: PROMPT },
+            ],
+          },
+        ],
       });
     } catch (err) {
-      await logUsage({ ...usageBase, ok: false, statusCode: Number(err?.status) || null });
-      throw err;
+      throw toAiError(err, 'Anthropic');
     }
-    await logUsage({ ...usageBase, usage: response.usageMetadata || {}, ok: true, statusCode: 200 });
-
-    text = response.text || '';
-  } else {
-    const client = new Anthropic({ apiKey: anthropicApiKey });
-    const response = await client.messages.create({
-      model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5',
-      max_tokens: 1500,
-      messages: [
-        {
-          role: 'user',
-          content: [
-            {
-              type: 'image',
-              source: { type: 'base64', media_type: mimeType, data: buffer.toString('base64') },
-            },
-            { type: 'text', text: PROMPT },
-          ],
-        },
-      ],
-    });
-
     text = response.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
   }
 
-  const ai_model = geminiApiKey
-    ? process.env.GEMINI_MODEL || 'gemini-2.5-flash'
-    : process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
   return { ...normalizeResult(extractJson(text)), ai_model };
 }
 

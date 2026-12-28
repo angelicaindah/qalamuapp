@@ -67,17 +67,63 @@ CREATE TABLE IF NOT EXISTS quiz_results (
   INDEX idx_quiz_results_user (user_id)
 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
--- API key Gemini yang dikelola admin (key disimpan terenkripsi; hanya satu yang aktif)
+-- API key Gemini per pengguna (key disimpan terenkripsi; maksimal satu key aktif per pengguna)
 CREATE TABLE IF NOT EXISTS gemini_keys (
   id INT AUTO_INCREMENT PRIMARY KEY,
   api_key_enc TEXT NOT NULL,
   key_last4 VARCHAR(8) NOT NULL,
   is_active TINYINT(1) NOT NULL DEFAULT 0,
+  user_id INT NOT NULL,
   created_by INT,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  CONSTRAINT fk_gemini_keys_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+  CONSTRAINT fk_gemini_keys_owner FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_gemini_keys_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+  INDEX idx_gemini_keys_user (user_id, is_active)
 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- Migration: skema lama menyimpan satu key global milik admin; pindahkan ke pemilik (user_id).
+-- Aman dijalankan berulang; pada database baru tidak mengubah apa pun.
+SET @gemini_owner_col := (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'gemini_keys' AND COLUMN_NAME = 'user_id'
+);
+SET @gemini_owner_sql := IF(@gemini_owner_col = 0, 'ALTER TABLE gemini_keys ADD COLUMN user_id INT NULL', 'SELECT 1');
+PREPARE gemini_owner_stmt FROM @gemini_owner_sql;
+EXECUTE gemini_owner_stmt;
+DEALLOCATE PREPARE gemini_owner_stmt;
+
+UPDATE gemini_keys
+   SET user_id = COALESCE(created_by, (SELECT id FROM users ORDER BY id LIMIT 1))
+ WHERE user_id IS NULL;
+
+SET @gemini_owner_notnull := (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'gemini_keys'
+    AND COLUMN_NAME = 'user_id' AND IS_NULLABLE = 'YES'
+);
+SET @gemini_owner_notnull_sql := IF(@gemini_owner_notnull = 1, 'ALTER TABLE gemini_keys MODIFY user_id INT NOT NULL', 'SELECT 1');
+PREPARE gemini_owner_stmt FROM @gemini_owner_notnull_sql;
+EXECUTE gemini_owner_stmt;
+DEALLOCATE PREPARE gemini_owner_stmt;
+
+SET @gemini_owner_fk := (
+  SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'gemini_keys' AND CONSTRAINT_NAME = 'fk_gemini_keys_owner'
+);
+SET @gemini_owner_fk_sql := IF(@gemini_owner_fk = 0, 'ALTER TABLE gemini_keys ADD CONSTRAINT fk_gemini_keys_owner FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE', 'SELECT 1');
+PREPARE gemini_owner_stmt FROM @gemini_owner_fk_sql;
+EXECUTE gemini_owner_stmt;
+DEALLOCATE PREPARE gemini_owner_stmt;
+
+SET @gemini_owner_idx := (
+  SELECT COUNT(*) FROM information_schema.STATISTICS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'gemini_keys' AND INDEX_NAME = 'idx_gemini_keys_user'
+);
+SET @gemini_owner_idx_sql := IF(@gemini_owner_idx = 0, 'ALTER TABLE gemini_keys ADD INDEX idx_gemini_keys_user (user_id, is_active)', 'SELECT 1');
+PREPARE gemini_owner_stmt FROM @gemini_owner_idx_sql;
+EXECUTE gemini_owner_stmt;
+DEALLOCATE PREPARE gemini_owner_stmt;
 
 -- Catatan setiap pemanggilan Gemini (untuk chart pemakaian). key_id NULL = key dari .env
 CREATE TABLE IF NOT EXISTS gemini_usage (

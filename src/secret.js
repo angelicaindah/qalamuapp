@@ -1,6 +1,6 @@
 // Enkripsi AES-256-GCM untuk rahasia yang disimpan di database (mis. API key Gemini).
 // Kunci diturunkan dari JWT_SECRET: bila JWT_SECRET diganti, key tersimpan tidak bisa dibuka lagi
-// dan harus dimasukkan ulang lewat menu admin.
+// dan harus dimasukkan ulang lewat menu API Key Gemini.
 const crypto = require('crypto');
 
 const keyBytes = () => crypto.createHash('sha256').update(String(process.env.JWT_SECRET || '')).digest();

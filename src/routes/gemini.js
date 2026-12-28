@@ -3,19 +3,23 @@ const db = require('../db');
 const auth = require('../middleware/auth');
 const { GEMINI_MODEL } = require('../geminiKeys');
 
-// Status koneksi dan statistik pemakaian Gemini: bisa dilihat semua peran (hanya angka agregat, tanpa key
-// dan tanpa data per pengguna). Pengelolaan key tetap khusus admin (/api/admin/gemini-keys).
+// Status koneksi key Gemini milik pengguna yang login, plus statistik pemakaian (agregat global, tanpa key).
+// Pengelolaan key per pengguna ada di /api/gemini-keys.
 const router = express.Router();
 router.use(auth);
 
 router.get('/status', async (req, res, next) => {
   try {
-    const row = await db.get('SELECT id FROM gemini_keys WHERE is_active = 1 ORDER BY id DESC LIMIT 1');
+    const row = await db.get(
+      'SELECT id, key_last4 FROM gemini_keys WHERE user_id = $1 AND is_active = 1 ORDER BY id DESC LIMIT 1',
+      [req.user.id]
+    );
     const envKey = !!(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY);
     res.json({
       model: GEMINI_MODEL,
       connected: !!row || envKey,
-      source: row ? 'admin' : envKey ? 'env' : 'mock',
+      source: row ? 'user' : envKey ? 'env' : 'mock',
+      key_hint: row ? `••••${row.key_last4}` : null,
     });
   } catch (err) {
     next(err);

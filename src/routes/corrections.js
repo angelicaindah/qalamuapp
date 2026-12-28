@@ -92,10 +92,11 @@ router.post('/', correctionLimiter, upload.single('image'), async (req, res) => 
 
     res.status(201).json({ id: created.id, image_url: `/api/corrections/${created.id}/image`, ...result });
   } catch (err) {
-    console.error(err);
+    console.error('Gagal memproses koreksi:', err);
     // Bila penyimpanan ke database gagal, foto yang sudah tertulis di disk dibersihkan agar tidak menjadi berkas yatim
     if (filename) removeFile(path.join(uploadDir, filename));
-    res.status(500).json({ message: 'Gagal memproses koreksi tulisan' });
+    const status = err.httpStatus || 500;
+    res.status(status).json({ message: err.expose ? err.message : 'Gagal memproses koreksi tulisan' });
   }
 });
 

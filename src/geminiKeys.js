@@ -1,19 +1,23 @@
-// API key Gemini yang dikelola admin. Model dikunci ke gemini-2.5-flash.
+// API key Gemini per pengguna. Model dikunci ke gemini-2.5-flash.
 const { GoogleGenAI } = require('@google/genai');
 const db = require('./db');
 const { decrypt } = require('./secret');
 
 const GEMINI_MODEL = 'gemini-2.5-flash';
 
-// Key aktif dari database: { id, key }, atau null bila tidak ada / tidak bisa dibuka
-async function getActiveKey() {
-  const row = await db.get('SELECT id, api_key_enc FROM gemini_keys WHERE is_active = 1 ORDER BY id DESC LIMIT 1');
-  if (!row) return null;
+// Key aktif milik pengguna: { id, key } bila berhasil, atau { error: 'no_user' | 'no_key' | 'decrypt_error' }.
+async function getActiveKeyForUser(userId) {
+  if (!userId) return { error: 'no_user' };
+  const row = await db.get(
+    'SELECT id, api_key_enc FROM gemini_keys WHERE user_id = $1 AND is_active = 1 ORDER BY id DESC LIMIT 1',
+    [userId]
+  );
+  if (!row) return { error: 'no_key' };
   try {
     return { id: row.id, key: decrypt(row.api_key_enc) };
   } catch {
-    console.error('API key Gemini aktif tidak bisa didekripsi (JWT_SECRET berubah?). Masukkan ulang lewat menu admin.');
-    return null;
+    console.error(`API key Gemini aktif milik user ${userId} tidak bisa didekripsi (JWT_SECRET berubah?). Masukkan ulang lewat menu API Key Gemini.`);
+    return { error: 'decrypt_error' };
   }
 }
 
@@ -52,4 +56,4 @@ async function logUsage({ keyId = null, userId = null, model, usage = {}, ok = t
   }
 }
 
-module.exports = { GEMINI_MODEL, getActiveKey, verifyKey, logUsage };
+module.exports = { GEMINI_MODEL, getActiveKeyForUser, verifyKey, logUsage };

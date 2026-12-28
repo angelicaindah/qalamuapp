@@ -93,7 +93,8 @@ before(async () => {
       JWT_SECRET: 'rahasia-untuk-tes',
       GEMINI_API_KEY: '',
       GOOGLE_API_KEY: '',
-      ANTHROPIC_API_KEY: '', // paksa mode mock
+      ANTHROPIC_API_KEY: '',
+      ALLOW_MOCK: 'true', // uji koreksi tanpa kunci API (mode contoh eksplisit)
       DATABASE_URL: TEST_DB,
       GEMINI_BASE_URL: fakeGeminiUrl,
       UPLOAD_DIR: path.join(tmp, 'uploads'),
@@ -443,130 +444,177 @@ test('kuis dinilai di server dan tidak membocorkan kunci jawaban', async () => {
   assert.equal((await call('/api/lessons/abc', { token: t })).status, 404);
 });
 
-test('admin: API key Gemini - Connect memverifikasi ke Gemini, terenkripsi, tidak bocor utuh, satu key tersambung, hanya admin', async () => {
-  const admin = await withRole('adminkey', 'admin');
-  const guru = await withRole('gurukey', 'guru');
-  const siswa = await register('siswakey');
-  const url = '/api/admin/gemini-keys';
-  const K1 = 'AIzaVALID-satu-1234567890abcd';
-  const K2 = 'AIzaVALID-dua-0987654321wxyz';
-  const post = (json, p = url) => call(p, { method: 'POST', token: admin.token, json });
-  const patch = (id, json) => call(`${url}/${id}`, { method: 'PATCH', token: admin.token, json });
+test('API key Gemini per pengguna: CRUD sendiri, key tidak saling mengakses', async () => {
+  const admin = await withRole('apikey-admin', 'admin');
+  const guru = await withRole('apikey-guru', 'guru');
+  const siswa = (await withRole('apikey-siswa', 'siswa')).token;
+  const url = '/api/gemini-keys';
+  const K1 = 'AIzaVALID-admin-1234567890abcd';
+  const K2 = 'AIzaVALID-guru-1234567890wxyz';
+  const K3 = 'AIzaVALID-siswa-1234567890qrst';
+  const K4 = 'AIzaVALID-guru2-1234567890uvwx';
+  const K5 = 'AIzaVALID-guru5-1234567890zzaa';
 
-  // Hanya admin
+  const list = (token) => call(url, { token });
+  const post = (token, json, p = url) => call(p, { method: 'POST', token, json });
+  const patch = (token, id, json) => call(`${url}/${id}`, { method: 'PATCH', token, json });
+
+  // Semua peran bisa memakai CRUD milik sendiri; tanpa token ditolak
   assert.equal((await call(url)).status, 401);
-  assert.equal((await call(url, { token: siswa })).status, 403);
-  assert.equal((await call(url, { token: guru.token })).status, 403);
-  assert.equal((await call(url, { method: 'POST', token: guru.token, json: { api_key: K1 } })).status, 403);
+  for (const u of [admin, guru, { token: siswa }]) {
+    const r = await list(u.token);
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body.keys, []);
+    assert.equal(r.body.model, 'gemini-2.5-flash');
+  }
 
-  // Validasi input
-  assert.equal((await post({ api_key: '' })).status, 400);
-  assert.equal((await post({})).status, 400);
-  assert.equal((await post({ api_key: 'pendek' })).status, 400);
-  assert.equal((await post({ api_key: 'ada spasi di dalam VALID key yang panjang' })).status, 400);
+  // Validasi input per akun
+  for (const u of [admin, guru, { token: siswa }]) {
+    assert.equal((await post(u.token, { api_key: '' })).status, 400);
+    assert.equal((await post(u.token, {})).status, 400);
+    assert.equal((await post(u.token, { api_key: 'pendek' })).status, 400);
+    assert.equal((await post(u.token, { api_key: 'ada spasi di dalam VALID key yang panjang' })).status, 400);
+  }
 
-  // Key ditolak Gemini / kuota habis: tidak disimpan
-  const before = (await call(url, { token: admin.token })).body.keys.length;
-  const bad = await post({ api_key: 'AIzaSALAH-key-1234567890abcd' });
-  assert.equal(bad.status, 400);
-  assert.match(bad.body.message, /ditolak/i);
-  assert.equal((await post({ api_key: 'AIzaKUOTA-key-1234567890abcd' })).status, 429);
-  assert.equal((await call(url, { token: admin.token })).body.keys.length, before);
+  // Key ditolak/kuota tidak disimpan; tidak ada key lain yang ikut berubah
+  const beforeGuru = (await list(guru.token)).body.keys.length;
+  assert.equal((await post(guru.token, { api_key: 'AIzaSALAH-key-1234567890abcd' })).status, 400);
+  assert.equal((await post(guru.token, { api_key: 'AIzaKUOTA-key-1234567890abcd' })).status, 429);
+  assert.equal((await list(guru.token)).body.keys.length, beforeGuru);
 
-  // Connect: key valid langsung tersambung (aktif), hanya 4 karakter terakhir yang kembali
-  const a = await post({ api_key: K1 });
-  assert.equal(a.status, 201);
-  assert.equal(a.body.is_active, true);
-  assert.equal(a.body.model, 'gemini-2.5-flash');
-  assert.equal(a.body.key_hint, '••••abcd');
-  assert.ok(!JSON.stringify(a.body).includes('AIza'));
+  // Masing-masing menambah key sendiri; yang lain tidak terlihat
+  const a = await post(admin.token, { api_key: K1 });
+  const g = await post(guru.token, { api_key: K2 });
+  const s = await post(siswa, { api_key: K3 });
+  assert.equal(a.status, 201); assert.equal(g.status, 201); assert.equal(s.status, 201);
+  for (const [u, k] of [[admin, a], [guru, g], [{ token: siswa }, s]]) {
+    const l = (await list(u.token)).body;
+    assert.equal(l.keys.length, 1);
+    assert.equal(l.keys[0].id, k.body.id);
+    assert.equal(l.keys[0].is_active, true);
 
-  // Di database tersimpan terenkripsi, bukan teks asli
-  const [[row]] = await testPool.query('SELECT api_key_enc FROM gemini_keys WHERE id = ?', [a.body.id]);
-  assert.ok(!row.api_key_enc.includes('AIza') && !row.api_key_enc.includes(K1));
+    assert.ok(!JSON.stringify(l).includes('AIza'));
+  }
+  assert.equal((await list(admin.token)).body.keys.find((k) => k.id === a.body.id).key_hint, `••••${K1.slice(-4)}`);
+  assert.equal((await list(guru.token)).body.keys.find((k) => k.id === g.body.id).key_hint, `••••${K2.slice(-4)}`);
+  assert.equal((await list(siswa)).body.keys.find((k) => k.id === s.body.id).key_hint, `••••${K3.slice(-4)}`);
 
-  // Connect key kedua -> yang pertama otomatis terputus
-  const b = await post({ api_key: K2 });
-  assert.equal(b.body.is_active, true);
-  const list = await call(url, { token: admin.token });
-  assert.equal(list.status, 200);
-  assert.equal(list.body.model, 'gemini-2.5-flash');
-  assert.ok(!JSON.stringify(list.body).includes('AIza'));
-  assert.equal(list.body.keys.filter((k) => k.is_active).length, 1);
-  assert.equal(list.body.keys.find((k) => k.id === a.body.id).is_active, false);
+  // Key disimpan terenkripsi dan milik pemiliknya
+  const [[row]] = await testPool.query('SELECT api_key_enc, user_id FROM gemini_keys WHERE id = ?', [g.body.id]);
+  assert.ok(!row.api_key_enc.includes(K2));
+  assert.equal(row.user_id, guru.id);
 
-  // Connect ulang key pertama lewat tombol di baris; putuskan
-  const re = await post({}, `${url}/${a.body.id}/connect`);
+  // Admin tidak bisa menyentuh key guru/siswa, dan sebaliknya
+  assert.equal((await patch(admin.token, g.body.id, { api_key: K1 })).status, 404);
+  assert.equal((await call(`${url}/${g.body.id}`, { method: 'DELETE', token: admin.token })).status, 404);
+  assert.equal((await call(`${url}/${g.body.id}/connect`, { method: 'POST', token: admin.token })).status, 404);
+  assert.equal((await patch(guru.token, a.body.id, { api_key: K2 })).status, 404);
+  assert.equal((await call(`${url}/${a.body.id}`, { method: 'DELETE', token: guru.token })).status, 404);
+  assert.equal((await call(`${url}/${a.body.id}`, { method: 'DELETE', token: siswa })).status, 404);
+  assert.equal((await call(`${url}/999999999/connect`, { method: 'POST', token: guru.token })).status, 404);
+
+  // Key kedua untuk guru: yang lama otomatis tidak aktif, yang baru aktif
+  const g2 = await post(guru.token, { api_key: K4 });
+  assert.equal(g2.status, 201);
+  let l = (await list(guru.token)).body;
+  assert.equal(l.keys.length, 2);
+  assert.equal(l.keys.filter((k) => k.is_active).length, 1);
+  assert.equal(l.keys.find((k) => k.id === g.body.id).is_active, false);
+  assert.equal(l.keys.find((k) => k.id === g2.body.id).is_active, true);
+
+  // Connect key lama, lalu putuskan; ganti key guru dengan key valid
+  const re = await call(`${url}/${g.body.id}/connect`, { method: 'POST', token: guru.token });
   assert.equal(re.status, 200);
   assert.equal(re.body.is_active, true);
-  assert.equal((await call(url, { token: admin.token })).body.keys.find((k) => k.id === b.body.id).is_active, false);
-  assert.equal((await post({}, `${url}/999999999/connect`)).status, 404);
-  const off = await patch(a.body.id, { is_active: false });
+  assert.equal((await list(guru.token)).body.keys.find((k) => k.id === g2.body.id).is_active, false);
+  const off = await patch(guru.token, g.body.id, { is_active: false });
   assert.equal(off.body.is_active, false);
-
-  // Ubah label; ganti key harus valid
-  const upd = await patch(a.body.id, { api_key: K2 });
+  const upd = await patch(guru.token, g.body.id, { api_key: K5 });
   assert.equal(upd.status, 200);
-  assert.equal(upd.body.key_hint, '••••wxyz');
-  assert.equal((await patch(a.body.id, { api_key: 'AIzaSALAH-key-1234567890abcd' })).status, 400);
-  assert.equal((await patch(a.body.id, { api_key: 'x' })).status, 400);
-  assert.equal((await call(url, { token: admin.token })).body.keys.find((k) => k.id === a.body.id).key_hint, '••••wxyz');
+  assert.equal(upd.body.key_hint, `••••${K5.slice(-4)}`);
+  assert.equal((await patch(guru.token, g.body.id, { api_key: 'AIzaSALAH-key-1234567890abcd' })).status, 400);
+  assert.equal((await patch(guru.token, g.body.id, { api_key: 'x' })).status, 400);
+  assert.equal((await list(guru.token)).body.keys.find((k) => k.id === g.body.id).key_hint, `••••${K5.slice(-4)}`);
+  const re2 = await call(`${url}/${g.body.id}/connect`, { method: 'POST', token: guru.token });
+  assert.equal(re2.status, 200);
+  assert.equal(re2.body.is_active, true);
+  assert.equal((await list(guru.token)).body.keys.find((k) => k.id === g2.body.id).is_active, false);
 
-  // Hapus
-  assert.equal((await call(`${url}/${a.body.id}`, { method: 'DELETE', token: admin.token })).status, 200);
-  assert.equal((await call(`${url}/${a.body.id}`, { method: 'DELETE', token: admin.token })).status, 404);
-  assert.equal((await call(`${url}/${b.body.id}`, { method: 'DELETE', token: admin.token })).status, 200);
-  assert.equal((await call(`${url}/abc`, { method: 'DELETE', token: admin.token })).status, 404);
+  // Hapus key guru: key lain tidak terpengaruh; hapus ganda 404
+  assert.equal((await call(`${url}/${g.body.id}`, { method: 'DELETE', token: guru.token })).status, 200);
+  assert.equal((await call(`${url}/${g.body.id}`, { method: 'DELETE', token: guru.token })).status, 404);
+  l = (await list(guru.token)).body;
+  assert.equal(l.keys.length, 1);
+  assert.equal(l.keys[0].id, g2.body.id);
+  assert.equal(l.keys[0].is_active, false);
+  assert.equal((await list(admin.token)).body.keys.length, 1);
+  assert.equal((await list(siswa)).body.keys.length, 1);
+  assert.equal((await list(guru.token)).body.keys.find((k) => k.id === g2.body.id).is_active, false);
+
+  // Key sisa guru bisa disambung lagi
+  const re3 = await call(`${url}/${g2.body.id}/connect`, { method: 'POST', token: guru.token });
+  assert.equal(re3.status, 200);
+  assert.equal(re3.body.is_active, true);
 });
 
-test('pemakaian Gemini dicatat (token, gagal) dan status/chart bisa dilihat semua peran tanpa membocorkan key', async () => {
-  const admin = await withRole('adminusage', 'admin');
-  const guru = await withRole('guruusage', 'guru');
-  const siswa = await register('siswausage');
-  const J = (token, json, method = 'POST', p = '/api/admin/gemini-keys') => call(p, { method, token, json });
+test('pemakaian Gemini memakai key milik akun yang mengkoreksi', async () => {
+  const admin = await withRole('adminusage2', 'admin');
+  const guru = await withRole('guruusage2', 'guru');
+  const siswa = await withRole('siswausage2', 'siswa');
+  const J = (token, json, method = 'POST', p = '/api/gemini-keys') => call(p, { method, token, json });
   const usage = (token) => call('/api/gemini/usage?days=7', { token });
 
   // Semua peran boleh melihat; tanpa token ditolak
   assert.equal((await call('/api/gemini/status')).status, 401);
   assert.equal((await call('/api/gemini/usage')).status, 401);
-  for (const t of [admin.token, guru.token, siswa]) {
-    const st = await call('/api/gemini/status', { token: t });
+  for (const u of [admin, guru, { token: siswa.token }]) {
+    const st = await call('/api/gemini/status', { token: u.token });
     assert.equal(st.status, 200);
     assert.equal(st.body.model, 'gemini-2.5-flash');
     assert.ok(!JSON.stringify(st.body).includes('AIza'));
   }
-  const base = (await usage(siswa)).body;
+  const base = (await usage(siswa.token)).body;
   assert.equal(base.series.length, 7);
 
-  const k = await J(admin.token, { api_key: 'AIzaVALID-usage-1234567890abcd' });
+  // Siswa menambah key miliknya; status per pengguna jadi 'user'
+  const k = await J(siswa.token, { api_key: 'AIzaVALID-usage-1234567890abcd' });
   assert.equal(k.status, 201);
-  try {
-    const st = await call('/api/gemini/status', { token: siswa });
-    assert.deepEqual([st.body.connected, st.body.source], [true, 'admin']);
+  const st = await call('/api/gemini/status', { token: siswa.token });
+  assert.deepEqual([st.body.connected, st.body.source], [true, 'user']);
+  assert.equal(st.body.key_hint, k.body.key_hint);
 
-    // Koreksi memakai Gemini (palsu) -> tercatat sukses beserta token
-    const ok = await call('/api/corrections', { method: 'POST', token: siswa, form: photoForm() });
+  try {
+    // Koreksi memakai Gemini (palsu) -> tercatat sukses beserta token dan pemilik key
+    const ok = await call('/api/corrections', { method: 'POST', token: siswa.token, form: photoForm() });
     assert.equal(ok.status, 201);
     assert.equal(ok.body.score, 90);
+    const [[row]] = await testPool.query(
+      'SELECT key_id, user_id, ok, total_tokens FROM gemini_usage ORDER BY id DESC LIMIT 1'
+    );
+    assert.equal(row.key_id, k.body.id);
+    assert.equal(row.user_id, siswa.id);
+    assert.equal(row.ok, 1);
+    assert.equal(row.total_tokens, 120);
+
     const after = (await usage(guru.token)).body;
     assert.equal(after.totals.requests, base.totals.requests + 1);
     assert.equal(after.totals.tokens, base.totals.tokens + 120);
     assert.equal(after.totals.errors, base.totals.errors);
     assert.equal(after.series.at(-1).requests, base.series.at(-1).requests + 1);
 
-    // Key yang tiba-tiba gagal (500 dari Gemini) -> tercatat sebagai gagal, pengguna dapat pesan aman
-    const swap = await call(`/api/admin/gemini-keys/${k.body.id}`, {
-      method: 'PATCH', token: admin.token, json: { api_key: 'AIzaRUSAK-1234567890abcdefgh' },
-    });
+    // Key siswa tiba-tiba gagal (500 dari Gemini) -> tercatat gagal, pesan aman
+    const swap = await J(siswa.token, { api_key: 'AIzaRUSAK-1234567890abcdefgh' }, 'PATCH', `/api/gemini-keys/${k.body.id}`);
     assert.equal(swap.status, 200);
-    const fail = await call('/api/corrections', { method: 'POST', token: siswa, form: photoForm() });
-    assert.equal(fail.status, 500);
+    assert.ok(!JSON.stringify(swap.body).includes('AIza'));
+    const fail = await call('/api/corrections', { method: 'POST', token: siswa.token, form: photoForm() });
+    assert.equal(fail.status, 502);
+    assert.match(fail.body.message, /Gemini|error|Coba lagi/i);
     const end = (await usage(admin.token)).body;
     assert.equal(end.totals.requests, base.totals.requests + 2);
     assert.equal(end.totals.errors, base.totals.errors + 1);
     assert.ok(!JSON.stringify(end).includes('AIza'));
   } finally {
-    await call(`/api/admin/gemini-keys/${k.body.id}`, { method: 'DELETE', token: admin.token });
+    await call(`/api/gemini-keys/${k.body.id}`, { method: 'DELETE', token: siswa.token });
   }
 });
 
