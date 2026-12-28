@@ -6,17 +6,17 @@ const os = require('node:os');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
-const mysql = require('mysql2/promise');
+const { Pool } = require('pg');
 const http = require('node:http');
 
 // Tes memakai database KHUSUS (bukan .env) dan folder upload sementara, agar data asli tidak tersentuh.
-// Contoh: TEST_DATABASE_URL=mysql://root:sandi@localhost:3306/qalamu_test npm test
+// Contoh: TEST_DATABASE_URL=postgresql://postgres:sandi@localhost:5432/qalamu_test npm test
 const TEST_DB = process.env.TEST_DATABASE_URL;
 if (!TEST_DB) {
   console.error('TEST_DATABASE_URL belum diisi. Buat database kosong untuk tes lalu isi variabel ini.');
   process.exit(1);
 }
-const testPool = mysql.createPool({ uri: TEST_DB, charset: 'utf8mb4' });
+const testPool = new Pool({ connectionString: TEST_DB });
 const ADMIN_CODE = 'kode-admin-tes';
 const GURU_CODE = 'kode-guru-tes';
 const port = 3100 + Math.floor(Math.random() * 500);
@@ -424,7 +424,7 @@ test('laporan tidak error walau data mistakes rusak atau berisi kunci aneh', asy
   const uid = reg.body.user.id;
   for (const m of ['[null]', '{"a":1}', 'bukan json', '[{"category":"constructor"},{"category":"__proto__"},{"category":"Harakat"}]'])
     await testPool.query(
-      'INSERT INTO corrections (user_id, image_path, score, total_words, correct_words, mistakes) VALUES (?,?,50,10,5,?)',
+      'INSERT INTO corrections (user_id, image_path, score, total_words, correct_words, mistakes) VALUES ($1,$2,50,10,5,$3)',
       [uid, 'x.png', m]
     );
   const r = await call('/api/report', { token: reg.body.token });
@@ -500,7 +500,10 @@ test('API key Gemini per pengguna: CRUD sendiri, key tidak saling mengakses', as
   assert.equal((await list(siswa)).body.keys.find((k) => k.id === s.body.id).key_hint, `••••${K3.slice(-4)}`);
 
   // Key disimpan terenkripsi dan milik pemiliknya
-  const [[row]] = await testPool.query('SELECT api_key_enc, user_id FROM gemini_keys WHERE id = ?', [g.body.id]);
+  const { rows: [row] } = await testPool.query(
+    'SELECT api_key_enc, user_id FROM gemini_keys WHERE id = $1',
+    [g.body.id]
+  );
   assert.ok(!row.api_key_enc.includes(K2));
   assert.equal(row.user_id, guru.id);
 
@@ -588,12 +591,12 @@ test('pemakaian Gemini memakai key milik akun yang mengkoreksi', async () => {
     const ok = await call('/api/corrections', { method: 'POST', token: siswa.token, form: photoForm() });
     assert.equal(ok.status, 201);
     assert.equal(ok.body.score, 90);
-    const [[row]] = await testPool.query(
+    const { rows: [row] } = await testPool.query(
       'SELECT key_id, user_id, ok, total_tokens FROM gemini_usage ORDER BY id DESC LIMIT 1'
     );
     assert.equal(row.key_id, k.body.id);
     assert.equal(row.user_id, siswa.id);
-    assert.equal(row.ok, 1);
+    assert.equal(row.ok, true);
     assert.equal(row.total_tokens, 120);
 
     const after = (await usage(guru.token)).body;

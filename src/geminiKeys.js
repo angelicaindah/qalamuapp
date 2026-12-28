@@ -9,7 +9,7 @@ const GEMINI_MODEL = 'gemini-2.5-flash';
 async function getActiveKeyForUser(userId) {
   if (!userId) return { error: 'no_user' };
   const row = await db.get(
-    'SELECT id, api_key_enc FROM gemini_keys WHERE user_id = $1 AND is_active = 1 ORDER BY id DESC LIMIT 1',
+    'SELECT id, api_key_enc FROM gemini_keys WHERE user_id = $1 AND is_active = TRUE ORDER BY id DESC LIMIT 1',
     [userId]
   );
   if (!row) return { error: 'no_key' };
@@ -49,7 +49,7 @@ async function logUsage({ keyId = null, userId = null, model, usage = {}, ok = t
   try {
     await db.query(
       'INSERT INTO gemini_usage (key_id, user_id, model, prompt_tokens, output_tokens, total_tokens, ok, status_code) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
-      [keyId, userId, model, usage.promptTokenCount || 0, usage.candidatesTokenCount || 0, usage.totalTokenCount || 0, ok ? 1 : 0, statusCode]
+      [keyId, userId, model, usage.promptTokenCount || 0, usage.candidatesTokenCount || 0, usage.totalTokenCount || 0, ok, statusCode]
     );
   } catch (err) {
     console.error('Gagal mencatat pemakaian Gemini:', err.message);

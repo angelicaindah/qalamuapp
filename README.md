@@ -1,14 +1,15 @@
 # QalaMu Backend
 
-REST API (Node.js + Express + MySQL) untuk aplikasi QalaMu.
+REST API (Node.js + Express + PostgreSQL) untuk aplikasi QalaMu.
 
 ## Persyaratan
-Node.js **22.13 atau lebih baru** dan **MySQL 8.0+** (atau MariaDB 10.5+).
+Node.js **22.13 atau lebih baru** dan PostgreSQL.
 
 ## Menjalankan
 ```bash
 npm install
 cp .env.example .env     # lalu isi JWT_SECRET, DATABASE_URL (dan GEMINI_API_KEY bila ada)
+createdb qalamu          # hanya bila database belum dibuat di provider
 npm run db:setup         # membuat tabel (aman diulang). Tidak membuat akun apa pun.
 npm run db:seed          # OPSIONAL, hanya untuk uji coba lokal: membuat akun contoh (lihat HOSTINGER.md)
 npm run dev
@@ -47,6 +48,8 @@ Semua diatur lewat environment variable; bila tidak diisi, perilakunya sama sepe
 
 | Variabel | Fungsi |
 |---|---|
+| `DATABASE_URL` | Koneksi PostgreSQL dalam format `postgresql://USER:PASSWORD@HOST:5432/NAMA_DATABASE` (wajib) |
+| `DATABASE_SSL` | Isi `true` bila database mewajibkan koneksi SSL |
 | `TRUST_PROXY` | Jumlah proxy di depan server (umumnya `1` di hosting) agar pembatas login membaca IP pengguna dengan benar |
 | `UPLOAD_DIR` | Lokasi penyimpanan foto tulisan (default: folder `uploads/`) |
 | `ADMIN_CODE` / `GURU_CODE` | Kode rahasia pendaftaran peran admin / guru. **Bila kosong, pendaftaran peran itu ditutup** (admin dapat menaikkan peran lewat menu Kelola Akun) |
@@ -60,8 +63,8 @@ Untuk disk permanen, arahkan `UPLOAD_DIR` ke folder di disk tersebut; folder ind
 
 ## Tes otomatis
 ```bash
-mysql -u root -p -e "CREATE DATABASE qalamu_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"   # database KOSONG khusus tes
-TEST_DATABASE_URL=mysql://USER:SANDI@localhost:3306/qalamu_test npm test
+createdb qalamu_test   # database KOSONG khusus tes
+TEST_DATABASE_URL=postgresql://USER:SANDI@localhost:5432/qalamu_test npm test
 ```
 Tes wajib memakai `TEST_DATABASE_URL` (tidak pernah membaca `.env`) dan folder upload sementara, jadi data asli tidak tersentuh.
 

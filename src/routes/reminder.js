@@ -6,7 +6,7 @@ const router = express.Router();
 
 router.get('/today', auth, async (req, res, next) => {
   try {
-    const countRow = await db.get('SELECT CAST(COUNT(*) AS SIGNED) AS c FROM reminders');
+    const countRow = await db.get('SELECT CAST(COUNT(*) AS INTEGER) AS c FROM reminders');
     const total = countRow ? countRow.c : 0;
     if (!total) return res.json(null);
     const dayNumber = Math.floor((Date.now() + 7 * 3600 * 1000) / 86400000);

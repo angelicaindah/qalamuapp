@@ -95,6 +95,6 @@ initDb()
     process.on('SIGTERM', shutdown);
     process.on('SIGINT', shutdown);
   })
-  .catch((err) => { console.error('Gagal koneksi database MySQL:', err); process.exit(1); });
+  .catch((err) => { console.error('Gagal koneksi database PostgreSQL:', err); process.exit(1); });
 
 process.on('unhandledRejection', (err) => console.error('Promise tidak tertangani:', err));

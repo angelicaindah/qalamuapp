@@ -20,7 +20,6 @@ function present(r) {
   } catch {
     mistakes = [];
   }
-  // JSON_OBJECT dari MySQL bisa datang sebagai objek atau teks JSON tergantung driver
   let validation = r.validation ?? null;
   if (typeof validation === 'string') {
     try {
@@ -33,7 +32,7 @@ function present(r) {
 }
 
 // Penilaian guru terbaru untuk sebuah koreksi (null bila belum divalidasi)
-const VALIDATION = `(SELECT JSON_OBJECT('decision', v.decision, 'final_text', v.final_text, 'missed', v.missed,
+const VALIDATION = `(SELECT json_build_object('decision', v.decision, 'final_text', v.final_text, 'missed', v.missed,
     'notes', v.notes, 'created_at', v.created_at, 'guru_name', u.name)
   FROM expert_validations v LEFT JOIN users u ON u.id = v.guru_id
   WHERE v.correction_id = corrections.id ORDER BY v.id DESC LIMIT 1) AS validation`;

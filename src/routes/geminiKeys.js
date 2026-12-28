@@ -30,8 +30,8 @@ const own = (id, userId) => db.get(
 );
 
 async function activate(conn, keyId, userId) {
-  await conn.query('UPDATE gemini_keys SET is_active = 0 WHERE user_id = ?', [userId]);
-  await conn.query('UPDATE gemini_keys SET is_active = 1 WHERE id = ? AND user_id = ?', [keyId, userId]);
+  await conn.query('UPDATE gemini_keys SET is_active = FALSE, updated_at = CURRENT_TIMESTAMP WHERE user_id = $1', [userId]);
+  await conn.query('UPDATE gemini_keys SET is_active = TRUE, updated_at = CURRENT_TIMESTAMP WHERE id = $1 AND user_id = $2', [keyId, userId]);
 }
 
 router.get('/', async (req, res, next) => {
@@ -49,19 +49,19 @@ router.post('/', async (req, res, next) => {
   try {
     const key = cleanKey(req.body?.api_key);
     await verifyKey(key);
-    conn = await db.pool.getConnection();
-    await conn.beginTransaction();
-    await conn.query('UPDATE gemini_keys SET is_active = 0 WHERE user_id = ?', [req.user.id]);
-    const [r] = await conn.query(
-      'INSERT INTO gemini_keys (api_key_enc, key_last4, user_id, created_by) VALUES (?,?,?,?)',
+    conn = await db.pool.connect();
+    await conn.query('BEGIN');
+    await conn.query('UPDATE gemini_keys SET is_active = FALSE, updated_at = CURRENT_TIMESTAMP WHERE user_id = $1', [req.user.id]);
+    const { rows } = await conn.query(
+      'INSERT INTO gemini_keys (api_key_enc, key_last4, user_id, created_by) VALUES ($1,$2,$3,$4) RETURNING id',
       [encrypt(key), key.slice(-4), req.user.id, req.user.id]
     );
-    await conn.query('UPDATE gemini_keys SET is_active = 1 WHERE id = ?', [r.insertId]);
-    await conn.commit();
-    const row = await db.get(`SELECT ${KEY_COLS} FROM gemini_keys WHERE id = $1`, [r.insertId]);
+    await conn.query('UPDATE gemini_keys SET is_active = TRUE, updated_at = CURRENT_TIMESTAMP WHERE id = $1', [rows[0].id]);
+    await conn.query('COMMIT');
+    const row = await db.get(`SELECT ${KEY_COLS} FROM gemini_keys WHERE id = $1`, [rows[0].id]);
     res.status(201).json(present(row));
   } catch (err) {
-    if (conn) await conn.rollback().catch(() => {});
+    if (conn) await conn.query('ROLLBACK').catch(() => {});
     next(err);
   } finally {
     if (conn) conn.release();
@@ -80,14 +80,14 @@ router.post('/:id/connect', async (req, res, next) => {
       return res.status(400).json({ message: 'Key tersimpan tidak bisa dibuka (JWT_SECRET berubah). Masukkan ulang key ini.' });
     }
     await verifyKey(key);
-    conn = await db.pool.getConnection();
-    await conn.beginTransaction();
+    conn = await db.pool.connect();
+    await conn.query('BEGIN');
     await activate(conn, row.id, req.user.id);
-    await conn.commit();
+    await conn.query('COMMIT');
     const row2 = await db.get(`SELECT ${KEY_COLS} FROM gemini_keys WHERE id = $1`, [row.id]);
     res.json(present(row2));
   } catch (err) {
-    if (conn) await conn.rollback().catch(() => {});
+    if (conn) await conn.query('ROLLBACK').catch(() => {});
     next(err);
   } finally {
     if (conn) conn.release();
@@ -103,23 +103,23 @@ router.patch('/:id', async (req, res, next) => {
     const key = b.api_key !== undefined ? cleanKey(b.api_key) : null;
     if (key) await verifyKey(key);
     if (key || b.is_active === false) {
-      conn = await db.pool.getConnection();
-      await conn.beginTransaction();
+      conn = await db.pool.connect();
+      await conn.query('BEGIN');
       if (key) {
         await conn.query(
-          'UPDATE gemini_keys SET api_key_enc = ?, key_last4 = ? WHERE id = ?',
+          'UPDATE gemini_keys SET api_key_enc = $1, key_last4 = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $3',
           [encrypt(key), key.slice(-4), row.id]
         );
       }
       if (b.is_active === false) {
-        await conn.query('UPDATE gemini_keys SET is_active = 0 WHERE id = ?', [row.id]);
+        await conn.query('UPDATE gemini_keys SET is_active = FALSE, updated_at = CURRENT_TIMESTAMP WHERE id = $1', [row.id]);
       }
-      await conn.commit();
+      await conn.query('COMMIT');
     }
     const row2 = await db.get(`SELECT ${KEY_COLS} FROM gemini_keys WHERE id = $1`, [row.id]);
     res.json(present(row2));
   } catch (err) {
-    if (conn) await conn.rollback().catch(() => {});
+    if (conn) await conn.query('ROLLBACK').catch(() => {});
     next(err);
   } finally {
     if (conn) conn.release();
