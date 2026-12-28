@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS corrections (
   total_words INT,
   correct_words INT,
   mistakes MEDIUMTEXT,
+  ai_model VARCHAR(100),
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_corrections_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   INDEX idx_corrections_user (user_id, id)
@@ -94,6 +95,39 @@ CREATE TABLE IF NOT EXISTS gemini_usage (
   CONSTRAINT fk_usage_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
   INDEX idx_usage_created (created_at)
 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- Expert Judgement: penilaian guru atas koreksi AI. Hasil AI di tabel corrections tidak pernah ditimpa;
+-- setiap penilaian ulang menjadi baris baru sehingga riwayatnya tetap ada.
+CREATE TABLE IF NOT EXISTS expert_validations (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  correction_id INT NOT NULL,
+  guru_id INT,
+  decision VARCHAR(20) NOT NULL,
+  skor_baca INT NOT NULL,
+  skor_koreksi INT NOT NULL,
+  skor_penjelasan INT NOT NULL,
+  final_text TEXT,
+  missed TEXT,
+  notes TEXT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT chk_validations_decision CHECK (decision IN ('disetujui', 'revisi', 'ditolak')),
+  CONSTRAINT chk_validations_scores CHECK (
+    skor_baca BETWEEN 1 AND 4 AND skor_koreksi BETWEEN 1 AND 4 AND skor_penjelasan BETWEEN 1 AND 4
+  ),
+  CONSTRAINT fk_validations_correction FOREIGN KEY (correction_id) REFERENCES corrections(id) ON DELETE CASCADE,
+  CONSTRAINT fk_validations_guru FOREIGN KEY (guru_id) REFERENCES users(id) ON DELETE SET NULL,
+  INDEX idx_validations_correction (correction_id, id)
+) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- Tambah kolom ai_model pada database lama (MySQL belum mendukung ADD COLUMN IF NOT EXISTS)
+SET @ai_model_exists := (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'corrections' AND COLUMN_NAME = 'ai_model'
+);
+SET @ai_model_sql := IF(@ai_model_exists = 0, 'ALTER TABLE corrections ADD COLUMN ai_model VARCHAR(100)', 'SELECT 1');
+PREPARE ai_model_stmt FROM @ai_model_sql;
+EXECUTE ai_model_stmt;
+DEALLOCATE PREPARE ai_model_stmt;
 
 -- Migrasi data lama ('dosen'/'user' -> 'guru'/'siswa'); tidak berbuat apa-apa bila sudah bersih
 UPDATE users SET role = 'guru' WHERE role = 'dosen';

@@ -10,6 +10,8 @@ import {
   Users,
   Shield,
   KeyRound,
+  ClipboardCheck,
+  Bot,
   LogOut,
   Menu,
   X,
@@ -24,8 +26,11 @@ import Profil from './pages/Profil';
 import KelasVideo from './pages/KelasVideo';
 import Materi from './pages/Materi';
 import GuruPanel from './pages/GuruPanel';
+import Validasi from './pages/Validasi';
+import RekapValidasi from './pages/RekapValidasi';
 import AdminPanel from './pages/AdminPanel';
 import ApiKeyGemini from './pages/ApiKeyGemini';
+import Advisor from './pages/Advisor';
 
 const ROLE_LABEL = { siswa: 'Siswa', guru: 'Guru', admin: 'Admin' };
 
@@ -48,7 +53,10 @@ function SinglePageWorkspace() {
     { id: 'riwayat', label: 'Riwayat', icon: Clock, show: true },
     { id: 'materi', label: 'Materi', icon: BookOpen, show: true },
     { id: 'video', label: 'Kelas Video', icon: Video, show: true },
+    { id: 'advisor', label: 'AI Advisor', icon: Bot, show: true },
     { id: 'guru', label: 'Pantau Siswa', icon: Users, show: isGuru },
+    { id: 'validasi', label: 'Validasi Koreksi', icon: ClipboardCheck, show: user.role === 'guru' },
+    { id: 'rekap', label: 'Rekap Validasi', icon: ClipboardCheck, show: isAdmin },
     { id: 'admin', label: 'Kelola Akun', icon: Shield, show: isAdmin },
     { id: 'apikey', label: 'API Key Gemini', icon: KeyRound, show: true },
     { id: 'profil', label: 'Profil & Laporan', icon: User, show: true },
@@ -141,13 +149,16 @@ function SinglePageWorkspace() {
           <h1 className="font-display text-xl sm:text-2xl font-bold text-navy">{activeMenu.label}</h1>
           <span className="text-xs text-slate-400 hidden sm:inline">QalaMu Workspace</span>
         </div>
-
+        
         {tab === 'dashboard' && <Dashboard onNavigate={selectTab} />}
         {tab === 'koreksi' && <Koreksi />}
         {tab === 'riwayat' && <Riwayat />}
         {tab === 'materi' && <Materi onNavigate={selectTab} />}
         {tab === 'video' && <KelasVideo />}
-        {tab === 'guru' && isGuru && <GuruPanel />}
+        {tab === 'advisor' && <Advisor />}
+        {tab === 'guru' && user.role === 'guru' && <GuruPanel />}
+        {tab === 'validasi' && user.role === 'guru' && <Validasi />}
+        {tab === 'rekap' && isAdmin && <RekapValidasi />}
         {tab === 'admin' && isAdmin && <AdminPanel />}
         {tab === 'apikey' && <ApiKeyGemini />}
         {tab === 'profil' && <Profil />}

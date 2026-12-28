@@ -8,7 +8,7 @@ const CATEGORIES = ['Harakat', 'Bentuk Huruf', 'Sambung Huruf', 'Ejaan'];
 
 const PROMPT = `Kamu adalah guru Bahasa Arab. Pada gambar ada tulisan tangan/cetak Bahasa Arab.
 Lakukan:
-1. Baca teks Arab pada gambar (recognized_text).
+1. Salin teks Arab pada gambar PERSIS seperti yang tertulis, termasuk kesalahannya; jangan dibetulkan (recognized_text).
 2. Koreksi kesalahan penulisan, ejaan, harakat, dan tata bahasa (corrected_text).
 3. Beri catatan umum singkat dalam Bahasa Indonesia (feedback).
 4. Beri skor 0-100 (score).
@@ -95,6 +95,7 @@ async function analyzeHandwriting(buffer, mimeType, { userId = null } = {}) {
 
   if (!geminiApiKey && !anthropicApiKey) {
     return {
+      ai_model: 'mock',
       recognized_text: 'ذَهَبَ الْوَلَدُ سَرِيعًا إِلَى الْمَدْرَسَةُ',
       corrected_text: 'ذَهَبَ الْوَلَدُ سَرِيعًا إِلَى الْمَدْرَسَةِ',
       feedback: 'Mode mock: admin dapat mengisi API key Gemini lewat menu "API Key Gemini" untuk koreksi sungguhan.',
@@ -174,7 +175,10 @@ async function analyzeHandwriting(buffer, mimeType, { userId = null } = {}) {
     text = response.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
   }
 
-  return normalizeResult(extractJson(text));
+  const ai_model = geminiApiKey
+    ? process.env.GEMINI_MODEL || 'gemini-2.5-flash'
+    : process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
+  return { ...normalizeResult(extractJson(text)), ai_model };
 }
 
 module.exports = { analyzeHandwriting, CATEGORIES, normalizeResult, extractJson };

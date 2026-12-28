@@ -3,9 +3,8 @@ const path = require('path');
 const db = require('../db');
 const auth = require('../middleware/auth');
 const { uploadDir, removeFile } = require('../uploads');
-const { encrypt } = require('../secret');
+const { encrypt, decrypt } = require('../secret');
 const { GEMINI_MODEL, verifyKey } = require('../geminiKeys');
-const { decrypt } = require('../secret');
 
 const router = express.Router();
 router.use(auth, auth.requireRole('admin'));
@@ -130,6 +129,28 @@ router.delete('/gemini-keys/:id', async (req, res, next) => {
     const del = await db.query('DELETE FROM gemini_keys WHERE id = $1', [req.params.id]);
     if (!del.rowCount) return res.status(404).json({ message: 'API key tidak ditemukan' });
     res.json({ message: 'API key dihapus' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- Rekap validasi guru (penilaian terbaru per koreksi) ----------
+router.get('/validations', async (req, res, next) => {
+  try {
+    const rows = await db.all(
+      `SELECT v.correction_id, v.created_at, s.name AS siswa, g.name AS guru,
+              v.decision, v.skor_baca, v.skor_koreksi, v.skor_penjelasan, v.notes
+       FROM expert_validations v
+       JOIN (
+         SELECT correction_id, MAX(id) AS id FROM expert_validations GROUP BY correction_id
+       ) latest ON latest.id = v.id
+       JOIN corrections c ON c.id = v.correction_id
+       JOIN users s ON s.id = c.user_id
+       LEFT JOIN users g ON g.id = v.guru_id
+       WHERE c.ai_model IS NULL OR c.ai_model <> 'mock'
+       ORDER BY v.correction_id, v.id DESC`
+    );
+    res.json(rows);
   } catch (err) {
     next(err);
   }

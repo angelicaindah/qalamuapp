@@ -47,6 +47,7 @@ app.use('/api/lessons', require('./routes/lessons'));
 app.use('/api/guru', require('./routes/guru'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api/gemini', require('./routes/gemini'));
+app.use('/api/advisor', require('./routes/advisor'));
 
 app.get('*', (req, res, next) => {
   if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) return next();

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { api } from '../api/client';
+import DetailKoreksi from '../components/DetailKoreksi';
+import StatusValidasi from '../components/StatusValidasi';
 
 const SORTS = [
   { id: 'newest', label: 'Terbaru ke Terlama' },
@@ -23,16 +25,17 @@ export default function Riwayat() {
   const [sort, setSort] = useState('newest');
   const [type, setType] = useState('all');
   const [err, setErr] = useState('');
+  const [openKey, setOpenKey] = useState(null); // riwayat koreksi yang sedang dibuka rinciannya
 
   const load = () => {
-    api('/api/corrections').then(setCorrections).catch((e) => setErr(e.message));
-    api('/api/lessons/results').then(setQuizzes).catch((e) => setErr(e.message));
+    api('/api/corrections').then(setCorrections).catch((e) => setErr(`Riwayat koreksi gagal dimuat: ${e.message}`));
+    api('/api/lessons/results').then(setQuizzes).catch((e) => setErr(`Riwayat kuis gagal dimuat: ${e.message}`));
   };
   useEffect(() => { load(); }, []);
 
   const items = useMemo(() => {
     const list = [
-      ...corrections.map((r) => ({ key: `k${r.id}`, kind: 'koreksi', id: r.id, score: r.score, created_at: r.created_at, corrected_text: r.corrected_text })),
+      ...corrections.map((r) => ({ key: `k${r.id}`, kind: 'koreksi', id: r.id, score: r.score, created_at: r.created_at, corrected_text: r.corrected_text, detail: r })),
       ...quizzes.map((r) => ({ key: `q${r.id}`, kind: 'kuis', id: r.id, score: r.score, created_at: r.created_at, title: r.chapter_title, correct: r.correct, total: r.total })),
     ].filter((r) => type === 'all' || r.kind === type);
 
@@ -47,6 +50,10 @@ export default function Riwayat() {
     return list.sort(sorters[sort]);
   }, [corrections, quizzes, sort, type]);
 
+  // Koreksi yang sudah divalidasi guru disimpan sebagai data dan tidak bisa dihapus
+  const locked = (r) => Boolean(r.detail?.validation);
+  const removable = items.filter((r) => !locked(r));
+
   const remove = async (r) => {
     if (!window.confirm('Hapus riwayat ini?')) return;
     setErr('');
@@ -59,10 +66,10 @@ export default function Riwayat() {
   };
 
   const removeAll = async () => {
-    if (!items.length || !window.confirm(`Hapus ${items.length} riwayat yang sedang ditampilkan?`)) return;
+    if (!removable.length || !window.confirm(`Hapus ${removable.length} riwayat yang sedang ditampilkan?`)) return;
     setErr('');
     let failed = 0;
-    for (const r of items) {
+    for (const r of removable) {
       try {
         await api(r.kind === 'koreksi' ? `/api/corrections/${r.id}` : `/api/lessons/results/${r.id}`, { method: 'DELETE' });
       } catch {
@@ -101,13 +108,18 @@ export default function Riwayat() {
             <button type="button" onClick={removeAll} className="text-xs font-semibold text-red-600 hover:underline">Hapus semua yang ditampilkan</button>
           </div>
           {items.map((r) => (
-            <div key={r.key} className="bg-white rounded-2xl p-4 border border-[#EAE3D5] flex items-center justify-between gap-3">
-              <div className="min-w-0">
+            <div key={r.key} className="bg-white rounded-2xl p-4 border border-[#EAE3D5]">
+              <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
                 {r.kind === 'koreksi' ? (
-                  <>
+                  <button type="button" onClick={() => setOpenKey(openKey === r.key ? null : r.key)}
+                    aria-expanded={openKey === r.key} className="block w-full text-left cursor-pointer">
                     <p className="font-arabic text-lg text-navy truncate" dir="rtl">{r.corrected_text}</p>
-                    <p className="text-[11px] text-slate-400 mt-1">Koreksi Tulisan · {fmtDate(r.created_at)}</p>
-                  </>
+                    <p className="text-[11px] text-slate-400 mt-1">
+                      Koreksi Tulisan · {fmtDate(r.created_at)} · {locked(r) ? 'Tervalidasi' : 'Menunggu validasi'} ·{' '}
+                      <span className="font-semibold text-tealbrand-700">{openKey === r.key ? 'Tutup detail' : 'Lihat detail'}</span>
+                    </p>
+                  </button>
                 ) : (
                   <>
                     <p className="font-display text-sm font-bold text-navy truncate">Kuis {r.title}</p>
@@ -119,10 +131,21 @@ export default function Riwayat() {
                 <span className="px-2.5 py-1 rounded-full bg-tealbrand-50 text-tealbrand-700 text-xs font-bold">
                   {r.kind === 'kuis' ? 'Nilai' : 'Skor'} {r.score}
                 </span>
-                <button type="button" onClick={() => remove(r)} title="Hapus riwayat" className="p-2 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 transition">
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                {!locked(r) && (
+                  <button type="button" onClick={() => remove(r)} title="Hapus riwayat" className="p-2 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 transition">
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
               </div>
+              </div>
+              {r.kind === 'koreksi' && openKey === r.key && (
+                <div className="mt-3 pt-3 border-t border-[#F0EAE0]">
+                  <div className="space-y-3">
+                    <StatusValidasi validation={r.detail.validation} />
+                    <DetailKoreksi data={r.detail} />
+                  </div>
+                </div>
+              )}
             </div>
           ))}
         </>

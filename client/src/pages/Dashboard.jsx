@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Pencil, Search, Clock, Video, Users, Shield, Sparkles, BookOpen } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import RingkasanGuru from '../components/RingkasanGuru';
+import RingkasanRekap from '../components/RingkasanRekap';
 
 const ROLE_LABEL = { siswa: 'Siswa', guru: 'Guru', admin: 'Admin' };
 
@@ -55,7 +57,8 @@ export default function Dashboard({ onNavigate }) {
           </div>
         </div>
       </div>
-
+      {user?.role === 'guru' && <RingkasanGuru onNavigate={onNavigate} />}
+      {isAdmin && <RingkasanRekap onNavigate={onNavigate} />}
       {/* Quick Action Cards */}
       <div>
         <h3 className="font-display text-sm font-bold text-navy mb-3">Akses Cepat Menu</h3>

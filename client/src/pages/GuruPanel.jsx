@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Users, BookOpen } from 'lucide-react';
 import { api } from '../api/client';
+import DetailKoreksi from '../components/DetailKoreksi';
 
 export default function GuruPanel() {
   const [students, setStudents] = useState([]);
@@ -8,6 +9,7 @@ export default function GuruPanel() {
   const [corrections, setCorrections] = useState([]);
   const [loadingRows, setLoadingRows] = useState(false);
   const [err, setErr] = useState('');
+  const [openId, setOpenId] = useState(null); // koreksi siswa yang sedang dibuka rinciannya
   const latest = useRef(null);
 
   useEffect(() => {
@@ -17,6 +19,7 @@ export default function GuruPanel() {
   const openStudent = async (s) => {
     latest.current = s.id;
     setSelected(s);
+    setOpenId(null);
     setCorrections([]);
     setErr('');
     setLoadingRows(true);
@@ -98,7 +101,17 @@ export default function GuruPanel() {
                       Skor {c.score}
                     </span>
                   </div>
-                  {c.feedback && <p className="text-xs text-slate-600 mt-2 leading-relaxed">{c.feedback}</p>}
+                  <button type="button" onClick={() => setOpenId(openId === c.id ? null : c.id)}
+                    aria-expanded={openId === c.id} className="mt-2 text-xs font-semibold text-tealbrand-700 hover:underline">
+                    {openId === c.id ? 'Tutup detail' : 'Lihat detail'}
+                  </button>
+                  {openId === c.id ? (
+                    <div className="mt-2 pt-3 border-t border-[#EAE3D5]">
+                      <DetailKoreksi data={c} />
+                    </div>
+                  ) : (
+                    c.feedback && <p className="text-xs text-slate-600 mt-2 leading-relaxed">{c.feedback}</p>
+                  )}
                 </div>
               ))}
             </div>
