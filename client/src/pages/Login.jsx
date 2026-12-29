@@ -114,7 +114,7 @@ export default function Login() {
             <div className="mt-8">
               <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight">QalaMu</h1>
               <p className="text-sm text-tealbrand-50/90 mt-2.5 leading-relaxed max-w-md">
-                Asisten koreksi tulisan tangan Bahasa Arab berbasis AI. Periksa ketepatan harakat, imla&apos;, nahwu, dan sharaf dalam hitungan detik.
+                Asisten koreksi tulisan tangan Bahasa Arab berbasis AI. Periksa harakat, bentuk huruf, sambung huruf, dan ejaan, dengan validasi guru untuk siswa.
               </p>
             </div>
 

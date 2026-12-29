@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Camera, ImagePlus } from 'lucide-react';
 import { api } from '../api/client';
+import { useAuth } from '../context/AuthContext';
 
 const MAX_MB = 5; // batas server (src/routes/corrections.js)
 const MAX_ORIGINAL_MB = 25; // batas foto asli sebelum dikompres di browser
@@ -42,6 +43,7 @@ async function compressImage(file) {
 }
 
 export default function Koreksi() {
+  const { user } = useAuth();
   const [preview, setPreview] = useState('');
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -252,7 +254,11 @@ export default function Koreksi() {
           )}
 
           {result.feedback && <p className="text-xs text-slate-600 leading-relaxed">{result.feedback}</p>}
-          <p className="text-xs text-slate-500">Belum divalidasi guru. Hasil validasi muncul di menu Riwayat.</p>
+          <p className="text-xs text-slate-500">
+            {user?.role === 'siswa'
+              ? 'Belum divalidasi guru. Hasil validasi muncul di menu Riwayat.'
+              : 'Ini hasil AI. Koreksi milik akun guru dan admin tidak melalui validasi.'}
+          </p>
         </div>
       )}
 

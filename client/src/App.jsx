@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import {
   Home,
   ScanLine,
@@ -38,7 +38,10 @@ const ROLE_LABEL = { siswa: 'Siswa', guru: 'Guru', admin: 'Admin' };
 
 function SinglePageWorkspace() {
   const { user, loading } = useAuth();
-  const [tab, setTab] = useState('dashboard');
+  // Menu aktif disimpan di alamat (/app/koreksi, dst.) agar bertahan saat refresh dan tombol Kembali berfungsi
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const tab = pathname.split('/')[2] || 'dashboard';
   const [mobileMenu, setMobileMenu] = useState(false);
 
   if (loading) {
@@ -65,10 +68,12 @@ function SinglePageWorkspace() {
     { id: 'profil', label: 'Profil & Laporan', icon: User, show: true },
   ].filter((m) => m.show);
 
-  const activeMenu = menus.find((m) => m.id === tab) || menus[0];
+  const activeMenu = menus.find((m) => m.id === tab);
+  // Alamat tak dikenal atau menu milik peran lain dikembalikan ke Beranda
+  if (!activeMenu) return <Navigate to="/app" replace />;
 
   const selectTab = (id) => {
-    setTab(id);
+    navigate(id === 'dashboard' ? '/app' : `/app/${id}`);
     setMobileMenu(false);
   };
 

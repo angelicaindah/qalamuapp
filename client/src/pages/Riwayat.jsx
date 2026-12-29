@@ -119,7 +119,8 @@ export default function Riwayat() {
                     aria-expanded={openKey === r.key} className="block w-full text-left cursor-pointer">
                     <p className="font-arabic text-lg text-navy truncate" dir="auto">{r.corrected_text || 'Tulisan Arab'}</p>
                     <p className="text-[11px] text-slate-400 mt-1">
-                      Koreksi Tulisan · {fmtDate(r.created_at)} · {locked(r) ? 'Sudah dinilai' : 'Menunggu penilaian'} ·{' '}
+                      Koreksi Tulisan · {fmtDate(r.created_at)} ·{' '}
+                      {locked(r) ? 'Sudah dinilai · ' : user?.role === 'siswa' ? 'Menunggu penilaian · ' : ''}
                       <span className="font-semibold text-tealbrand-700">{openKey === r.key ? 'Tutup detail' : 'Lihat detail'}</span>
                     </p>
                   </button>
@@ -147,7 +148,7 @@ export default function Riwayat() {
                     <KartuNilai data={r.detail} />
                   ) : (
                     <div className="space-y-3">
-                      <StatusValidasi validation={r.detail.validation} />
+                      {r.detail.validation && <StatusValidasi validation={r.detail.validation} />}
                       <DetailKoreksi data={r.detail} />
                     </div>
                   )}

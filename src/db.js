@@ -20,7 +20,7 @@ const all = async (text, params = []) => (await query(text, params)).rows;
 const seedReminders = [
   ['لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا', "La yukallifullahu nafsan illa wus'aha.", 'Allah tidak membebani seseorang melainkan sesuai dengan kesanggupannya.', 'QS. Al-Baqarah: 286'],
   ['فَإِنَّ مَعَ الْعُسْرِ يُسْرًا إِنَّ مَعَ الْعُسْرِ يُسْرًا', "Fa inna ma'al 'usri yusra. Inna ma'al 'usri yusra.", 'Maka sesungguhnya beserta kesulitan ada kemudahan. Sesungguhnya beserta kesulitan ada kemudahan.', 'QS. Al-Insyirah: 5-6'],
-  ['وَقُل رَّبِّ زِدْنِي عِلْمًا', "Wa qur rabbi zidni 'ilma.", 'Dan katakanlah, "Ya Tuhanku, tambahkanlah ilmu kepadaku."', 'QS. Thaha: 114'],
+  ['وَقُل رَّبِّ زِدْنِي عِلْمًا', "Wa qul rabbi zidni 'ilma.", 'Dan katakanlah, "Ya Tuhanku, tambahkanlah ilmu kepadaku."', 'QS. Thaha: 114'],
   ['أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ', "Ala bidzikrillahi tathma'innul qulub.", 'Ingatlah, hanya dengan mengingat Allah hati menjadi tenteram.', "QS. Ar-Ra'd: 28"],
   ['إِنَّ اللَّهَ مَعَ الصَّابِرِينَ', "Innallaha ma'ash-shabirin.", 'Sesungguhnya Allah bersama orang-orang yang sabar.', 'QS. Al-Baqarah: 153'],
   ['اقْرَأْ بِاسْمِ رَبِّكَ الَّذِي خَلَقَ', "Iqra' bismi rabbikalladzi khalaq.", 'Bacalah dengan (menyebut) nama Tuhanmu yang menciptakan.', "QS. Al-'Alaq: 1"],
@@ -31,6 +31,8 @@ const seedReminders = [
 async function initDb() {
   const schema = fs.readFileSync(path.join(__dirname, '..', 'schema.sql'), 'utf8');
   await pool.query(schema);
+  // Perbaikan salah ketik pada database yang sudah terisi (aman dijalankan berulang)
+  await query("UPDATE reminders SET latin = REPLACE(latin, 'Wa qur rabbi', 'Wa qul rabbi') WHERE latin LIKE 'Wa qur rabbi%'");
   for (const r of seedReminders) {
     const exists = await get('SELECT 1 FROM reminders WHERE source = $1', [r[3]]);
     if (!exists) {
