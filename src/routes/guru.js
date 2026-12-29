@@ -14,9 +14,10 @@ router.get('/students', async (req, res, next) => {
     const rows = await db.all(
       `SELECT u.id, u.name, u.email, u.username,
               CAST(COUNT(c.id) AS INTEGER) AS total_corrections,
-              CAST(ROUND(AVG(c.score)) AS INTEGER) AS average_score
+              CAST(ROUND(AVG(COALESCE(v.final_score, CASE WHEN v.decision = 'disetujui' THEN c.score END))) AS INTEGER) AS average_score
        FROM users u
        LEFT JOIN corrections c ON c.user_id = u.id
+       LEFT JOIN expert_validations v ON v.id = (SELECT MAX(id) FROM expert_validations WHERE correction_id = c.id)
        WHERE u.role = 'siswa'
        GROUP BY u.id
        ORDER BY u.id DESC`
@@ -33,8 +34,11 @@ router.get('/students/:id/corrections', async (req, res, next) => {
     const student = await db.get("SELECT id FROM users WHERE id = $1 AND role = 'siswa'", [req.params.id]);
     if (!student) return res.status(404).json({ message: 'Siswa tidak ditemukan' });
     const rows = await db.all(
-      `SELECT id, recognized_text, corrected_text, score, feedback, total_words, correct_words, mistakes, created_at
-       FROM corrections WHERE user_id = $1 ORDER BY id DESC LIMIT 20`,
+      `SELECT c.id, c.recognized_text, c.corrected_text, c.score, c.feedback, c.total_words, c.correct_words,
+              c.mistakes, c.created_at, COALESCE(v.final_score, CASE WHEN v.decision = 'disetujui' THEN c.score END) AS nilai_akhir
+       FROM corrections c
+       LEFT JOIN expert_validations v ON v.id = (SELECT MAX(id) FROM expert_validations WHERE correction_id = c.id)
+       WHERE c.user_id = $1 ORDER BY c.id DESC LIMIT 20`,
       [req.params.id]
     );
     // kolom mistakes disimpan sebagai teks JSON, diubah kembali menjadi daftar
@@ -122,14 +126,20 @@ router.post('/reviews/:id', auth.requireRole('guru'), async (req, res, next) => 
     const [finalText, missed, notes] = ['final_text', 'missed', 'notes'].map(
       (k) => (typeof body[k] === 'string' ? body[k].trim().slice(0, 5000) : '') || null
     );
+    const finalScore = body.final_score;
+    if (!Number.isInteger(finalScore) || finalScore < 0 || finalScore > 100)
+      return res.status(400).json({ message: 'Nilai akhir wajib diisi dengan angka 0-100' });
     if (body.decision !== 'disetujui' && !finalText)
       return res.status(400).json({ message: 'Isi koreksi yang seharusnya' });
-    if (!(await findReview(req.params.id))) return notFound(res);
+    const review = await findReview(req.params.id);
+    if (!review) return notFound(res);
+    if (body.decision === 'disetujui' && finalScore !== review.score)
+      return res.status(400).json({ message: 'Nilai diubah: pilih "Disetujui dengan revisi" atau "Ditolak"' });
     const created = await db.get(
       `INSERT INTO expert_validations
-         (correction_id, guru_id, decision, skor_baca, skor_koreksi, skor_penjelasan, final_text, missed, notes)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
-      [req.params.id, req.user.id, body.decision, ...scores, finalText, missed, notes]
+         (correction_id, guru_id, decision, skor_baca, skor_koreksi, skor_penjelasan, final_text, missed, notes, final_score)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
+      [req.params.id, req.user.id, body.decision, ...scores, finalText, missed, notes, finalScore]
     );
     res.status(201).json({ id: created.id });
   } catch (err) {

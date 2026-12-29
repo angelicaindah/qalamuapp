@@ -203,7 +203,13 @@ export default function Koreksi() {
 
       {err && <p role="alert" className="text-xs text-red-600 text-center">{err}</p>}
 
-      {result && (
+      {result?.pending && (
+        <p role="status" className="bg-white rounded-2xl p-4 border border-[#EAE3D5] text-sm text-navy">
+          Tulisan sudah terkirim ke guru. Nilai dan catatan akan muncul di menu Nilai Akhir setelah diperiksa.
+        </p>
+      )}
+
+      {result && !result.pending && (
         <div className="bg-white rounded-3xl p-5 border border-[#EAE3D5] space-y-4">
           <div className="flex items-center justify-between">
             <span className="font-display font-bold text-navy">Skor Evaluasi</span>
@@ -234,7 +240,7 @@ export default function Koreksi() {
                   <div className="flex items-center justify-between gap-2">
                     <span dir="rtl" className="font-arabic text-lg">
                       <span className="text-red-600 line-through">{m.wrong}</span>
-                      {' → '}
+                      {' ← '}
                       <span className="text-tealbrand-700">{m.correct}</span>
                     </span>
                     <span className="px-2 py-0.5 rounded-full bg-amberbrand-100 text-amberbrand-600 text-[10px] font-bold shrink-0">{m.category}</span>

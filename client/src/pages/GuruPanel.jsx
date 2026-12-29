@@ -98,7 +98,7 @@ export default function GuruPanel() {
                   <div className="flex justify-between items-center gap-2">
                     <span className="font-arabic text-xl text-navy" dir="rtl">{c.corrected_text}</span>
                     <span className="px-2.5 py-0.5 rounded-full bg-tealbrand-50 text-tealbrand-700 text-xs font-bold shrink-0">
-                      Skor {c.score}
+                      AI {c.score} · Akhir {c.nilai_akhir ?? '–'}
                     </span>
                   </div>
                   <button type="button" onClick={() => setOpenId(openId === c.id ? null : c.id)}

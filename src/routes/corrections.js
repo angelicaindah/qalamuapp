@@ -31,9 +31,24 @@ function present(r) {
   return { ...r, mistakes, validation, image_url: `/api/corrections/${r.id}/image` };
 }
 
+// Siswa tidak boleh melihat hasil AI sebelum divalidasi guru. Bila guru merevisi/menolak,
+// hasil AI tetap disembunyikan dan yang tampil hanya koreksi dari guru.
+function forRole(row, role) {
+  const data = present(row);
+  if (role !== 'siswa') return data;
+  const v = data.validation;
+  const out = { id: data.id, created_at: data.created_at, image_url: data.image_url, validation: v, score: null, mistakes: [] };
+  if (!v) return out;
+  const approved = v.decision === 'disetujui';
+  out.score = v.final_score ?? (approved ? data.score : null);
+  if (!approved) return out;
+  const { recognized_text, corrected_text, feedback, total_words, correct_words, mistakes } = data;
+  return { ...out, recognized_text, corrected_text, feedback, total_words, correct_words, mistakes };
+}
+
 // Penilaian guru terbaru untuk sebuah koreksi (null bila belum divalidasi)
 const VALIDATION = `(SELECT json_build_object('decision', v.decision, 'final_text', v.final_text, 'missed', v.missed,
-    'notes', v.notes, 'created_at', v.created_at, 'guru_name', u.name)
+    'notes', v.notes, 'final_score', v.final_score, 'created_at', v.created_at, 'guru_name', u.name)
   FROM expert_validations v LEFT JOIN users u ON u.id = v.guru_id
   WHERE v.correction_id = corrections.id ORDER BY v.id DESC LIMIT 1) AS validation`;
 
@@ -89,7 +104,8 @@ router.post('/', correctionLimiter, upload.single('image'), async (req, res) => 
       ]
     );
 
-    res.status(201).json({ id: created.id, image_url: `/api/corrections/${created.id}/image`, ...result });
+    const sent = { id: created.id, image_url: `/api/corrections/${created.id}/image` };
+    res.status(201).json(req.user.role === 'siswa' ? { ...sent, pending: true } : { ...sent, ...result });
   } catch (err) {
     console.error('Gagal memproses koreksi:', err);
     // Bila penyimpanan ke database gagal, foto yang sudah tertulis di disk dibersihkan agar tidak menjadi berkas yatim
@@ -108,7 +124,7 @@ router.get('/', async (req, res, next) => {
          FROM corrections WHERE user_id = $1 ORDER BY id DESC`,
         [req.user.id]
       )
-    ).map(present);
+    ).map((r) => forRole(r, req.user.role));
     res.json(rows);
   } catch (err) {
     next(err);
@@ -137,7 +153,7 @@ router.get('/:id', async (req, res, next) => {
       [req.params.id, req.user.id]
     );
     if (!r) return res.status(404).json({ message: 'Data tidak ditemukan' });
-    res.json(present(r));
+    res.json(forRole(r, req.user.role));
   } catch (err) {
     next(err);
   }

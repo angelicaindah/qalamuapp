@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { api } from '../api/client';
+import KartuNilai from '../components/KartuNilai';
 import DetailKoreksi from '../components/DetailKoreksi';
 import StatusValidasi from '../components/StatusValidasi';
+import { useAuth } from '../context/AuthContext';
 
 const SORTS = [
   { id: 'newest', label: 'Terbaru ke Terlama' },
@@ -20,6 +22,7 @@ const stamp = (d) => new Date(d).getTime() || 0;
 const fmtDate = (d) => new Date(d).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 
 export default function Riwayat() {
+  const { user } = useAuth();
   const [corrections, setCorrections] = useState([]);
   const [quizzes, setQuizzes] = useState([]);
   const [sort, setSort] = useState('newest');
@@ -114,9 +117,9 @@ export default function Riwayat() {
                 {r.kind === 'koreksi' ? (
                   <button type="button" onClick={() => setOpenKey(openKey === r.key ? null : r.key)}
                     aria-expanded={openKey === r.key} className="block w-full text-left cursor-pointer">
-                    <p className="font-arabic text-lg text-navy truncate" dir="rtl">{r.corrected_text}</p>
+                    <p className="font-arabic text-lg text-navy truncate" dir="auto">{r.corrected_text || 'Tulisan Arab'}</p>
                     <p className="text-[11px] text-slate-400 mt-1">
-                      Koreksi Tulisan · {fmtDate(r.created_at)} · {locked(r) ? 'Tervalidasi' : 'Menunggu validasi'} ·{' '}
+                      Koreksi Tulisan · {fmtDate(r.created_at)} · {locked(r) ? 'Sudah dinilai' : 'Menunggu penilaian'} ·{' '}
                       <span className="font-semibold text-tealbrand-700">{openKey === r.key ? 'Tutup detail' : 'Lihat detail'}</span>
                     </p>
                   </button>
@@ -129,7 +132,7 @@ export default function Riwayat() {
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <span className="px-2.5 py-1 rounded-full bg-tealbrand-50 text-tealbrand-700 text-xs font-bold">
-                  {r.kind === 'kuis' ? 'Nilai' : 'Skor'} {r.score}
+                  {r.kind === 'kuis' || user?.role === 'siswa' ? 'Nilai' : 'Skor'} {r.score ?? '–'}
                 </span>
                 {!locked(r) && (
                   <button type="button" onClick={() => remove(r)} title="Hapus riwayat" className="p-2 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 transition">
@@ -140,10 +143,14 @@ export default function Riwayat() {
               </div>
               {r.kind === 'koreksi' && openKey === r.key && (
                 <div className="mt-3 pt-3 border-t border-[#F0EAE0]">
-                  <div className="space-y-3">
-                    <StatusValidasi validation={r.detail.validation} />
-                    <DetailKoreksi data={r.detail} />
-                  </div>
+                  {user?.role === 'siswa' ? (
+                    <KartuNilai data={r.detail} />
+                  ) : (
+                    <div className="space-y-3">
+                      <StatusValidasi validation={r.detail.validation} />
+                      <DetailKoreksi data={r.detail} />
+                    </div>
+                  )}
                 </div>
               )}
             </div>

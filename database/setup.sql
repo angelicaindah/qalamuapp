@@ -110,6 +110,8 @@ CREATE INDEX IF NOT EXISTS idx_videos_created ON videos(created_at, id);
 CREATE INDEX IF NOT EXISTS idx_quiz_results_user ON quiz_results(user_id);
 CREATE INDEX IF NOT EXISTS idx_gemini_keys_user ON gemini_keys(user_id, is_active);
 CREATE INDEX IF NOT EXISTS idx_usage_created ON gemini_usage(created_at);
+ALTER TABLE expert_validations ADD COLUMN IF NOT EXISTS final_score INTEGER;
+
 CREATE INDEX IF NOT EXISTS idx_validations_correction ON expert_validations(correction_id, id);
 
 DROP TRIGGER IF EXISTS gemini_keys_updated_at ON gemini_keys;

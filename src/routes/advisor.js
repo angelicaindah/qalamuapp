@@ -21,6 +21,7 @@ const INFO = {
 Menu:
 - Beranda: halaman ringkasan.
 - Koreksi Tulisan: tekan "Unggah Foto" atau "Pindai Kamera". Hasilnya berupa skor, teks terbaca, teks yang dikoreksi, dan daftar kesalahan (Harakat, Bentuk Huruf, Sambung Huruf, Ejaan). Foto JPG, PNG, atau WEBP. Tulisan harus memenuhi bingkai dengan cahaya cukup.
+- Nilai Akhir (khusus siswa): hasil unggahan diperiksa guru dulu; nilai dan catatan muncul setelah divalidasi.
 - Riwayat: daftar hasil koreksi dan kuis, bisa diurutkan, disaring, dan dihapus. Klik riwayat koreksi atau "Lihat detail" untuk melihat letak kesalahan.
 - Materi: bab pelajaran dan kuis. Nilai kuis tersimpan di Riwayat.
 - Kelas Video: menonton video pembelajaran.

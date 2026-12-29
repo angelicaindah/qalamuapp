@@ -11,6 +11,7 @@ import {
   Shield,
   KeyRound,
   ClipboardCheck,
+  Award,
   Bot,
   LogOut,
   Menu,
@@ -28,6 +29,7 @@ import Materi from './pages/Materi';
 import GuruPanel from './pages/GuruPanel';
 import Validasi from './pages/Validasi';
 import RekapValidasi from './pages/RekapValidasi';
+import NilaiAkhir from './pages/NilaiAkhir';
 import AdminPanel from './pages/AdminPanel';
 import ApiKeyGemini from './pages/ApiKeyGemini';
 import Advisor from './pages/Advisor';
@@ -50,6 +52,7 @@ function SinglePageWorkspace() {
   const menus = [
     { id: 'dashboard', label: 'Beranda', icon: Home, show: true },
     { id: 'koreksi', label: 'Koreksi Tulisan', icon: ScanLine, show: true },
+    { id: 'nilai', label: 'Nilai Akhir', icon: Award, show: user.role === 'siswa' },
     { id: 'riwayat', label: 'Riwayat', icon: Clock, show: true },
     { id: 'materi', label: 'Materi', icon: BookOpen, show: true },
     { id: 'video', label: 'Kelas Video', icon: Video, show: true },
@@ -91,7 +94,7 @@ function SinglePageWorkspace() {
 
       {/* Sidebar Kiri */}
       <aside
-        className={`fixed md:sticky top-0 left-0 z-40 h-screen w-64 shrink-0 bg-white border-r border-[#EAE3D5] flex flex-col justify-between p-5 transition-transform duration-200 ${
+        className={`fixed md:sticky top-0 left-0 z-40 h-screen overflow-y-auto overscroll-contain w-64 shrink-0 bg-white border-r border-[#EAE3D5] flex flex-col justify-between p-5 transition-transform duration-200 ${
           mobileMenu ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         }`}
       >
@@ -152,11 +155,12 @@ function SinglePageWorkspace() {
         
         {tab === 'dashboard' && <Dashboard onNavigate={selectTab} />}
         {tab === 'koreksi' && <Koreksi />}
+        {tab === 'nilai' && user.role === 'siswa' && <NilaiAkhir />}
         {tab === 'riwayat' && <Riwayat />}
         {tab === 'materi' && <Materi onNavigate={selectTab} />}
         {tab === 'video' && <KelasVideo />}
         {tab === 'advisor' && <Advisor />}
-        {tab === 'guru' && user.role === 'guru' && <GuruPanel />}
+        {tab === 'guru' && isGuru && <GuruPanel />}
         {tab === 'validasi' && user.role === 'guru' && <Validasi />}
         {tab === 'rekap' && isAdmin && <RekapValidasi />}
         {tab === 'admin' && isAdmin && <AdminPanel />}
