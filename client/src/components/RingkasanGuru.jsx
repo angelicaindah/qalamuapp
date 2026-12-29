@@ -14,7 +14,7 @@ export default function RingkasanGuru({ onNavigate }) {
       .then(([pending, done, students]) =>
         setData([
           ['Menunggu validasi', pending.length],
-          ['Sudah divalidasi', done.length],
+          ['Sudah divalidasi', done.filter((r) => r.ai_model !== 'mock').length],
           ['Jumlah siswa', students.length],
         ])
       )
