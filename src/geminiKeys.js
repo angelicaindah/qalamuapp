@@ -1,9 +1,9 @@
-// API key Gemini per pengguna. Model dikunci ke gemini-2.5-flash.
+// API key Gemini per pengguna. Model dikunci ke gemini-3.6-flash.
 const { GoogleGenAI } = require('@google/genai');
 const db = require('./db');
 const { decrypt } = require('./secret');
 
-const GEMINI_MODEL = 'gemini-2.5-flash';
+const GEMINI_MODEL = 'gemini-3.6-flash';
 
 // Key aktif milik pengguna: { id, key } bila berhasil, atau { error: 'no_user' | 'no_key' | 'decrypt_error' }.
 async function getActiveKeyForUser(userId) {

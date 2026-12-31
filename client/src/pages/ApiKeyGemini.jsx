@@ -8,7 +8,7 @@ const fmt = (d) => (d ? new Date(d).toLocaleString('id-ID', { dateStyle: 'medium
 export default function ApiKeyGemini() {
   const [status, setStatus] = useState(null);
   const [keys, setKeys] = useState([]);
-  const [model, setModel] = useState('gemini-2.5-flash');
+  const [model, setModel] = useState('gemini-3.6-flash');
   const [err, setErr] = useState('');
   const [ok, setOk] = useState('');
   const [busyId, setBusyId] = useState(null);

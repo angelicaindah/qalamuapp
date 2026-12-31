@@ -130,7 +130,7 @@ async function generateGemini(client, model, parts, usageBase) {
 }
 
 async function analyzeHandwriting(buffer, mimeType, { userId = null } = {}) {
-  // Prioritas: key aktif milik pengguna (model dikunci gemini-2.5-flash), lalu GEMINI_API_KEY di .env
+  // Prioritas: key aktif milik pengguna (model dikunci gemini-3.6-flash), lalu GEMINI_API_KEY di .env
   const active = await getActiveKeyForUser(userId);
   const userKey = active.key || null;
   const geminiApiKey = userKey || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;

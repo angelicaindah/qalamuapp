@@ -36,8 +36,8 @@ Tanpa `GEMINI_API_KEY` (atau `ANTHROPIC_API_KEY`), endpoint koreksi mengembalika
 
 ### Model Gemini yang Direkomendasikan
 Fitur koreksi menganalisis foto tulisan tangan Bahasa Arab, membaca harakat, serta mengecek tata bahasa (nahwu & sharaf) dan kaidah penulisan.
-- **`gemini-2.5-flash`** (Default): Model multimodal terbaik untuk OCR gambar, sangat cepat (latensi rendah), akurat mengenali tanda baca/harakat Arab, dan sangat hemat biaya/kuota gratis Google AI Studio.
-- **`gemini-2.5-pro`**: Alternatif jika membutuhkan penalaran linguistik yang lebih mendalam untuk kalimat-kalimat Arab tingkat lanjut.
+- **`gemini-3.6-flash`** (Default/model utama): Model general multimodal untuk OCR gambar, cepat, dan akurat membaca tanda baca/harakat Arab. Dipakai untuk semua API Key Gemini (admin/guru/siswa).
+- Aplikasi memakai satu model utama (`GEMINI_MODEL`) agar konsisten antar akun; ganti model lewat konfigurasi bila perlu.
 
 ## Aturan kata sandi
 Kata sandi baru (saat daftar) minimal 8 karakter, mengandung 1 huruf besar dan 1 angka. Login tidak memeriksa aturan ini, jadi akun lama dengan sandi lama tetap bisa masuk.

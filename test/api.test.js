@@ -77,9 +77,9 @@ before(async () => {
         usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 20, totalTokenCount: 120 },
       });
     }
-    if (!(req.method === 'GET' && req.url.includes('/models/gemini-2.5-flash'))) return send(404, { error: { code: 404, message: 'not found' } });
+    if (!(req.method === 'GET' && req.url.includes('/models/gemini-3.6-flash'))) return send(404, { error: { code: 404, message: 'not found' } });
     if (k.includes('KUOTA')) return send(429, { error: { code: 429, message: 'quota' } });
-    if (k.includes('VALID') || k.includes('RUSAK')) return send(200, { name: 'models/gemini-2.5-flash' });
+    if (k.includes('VALID') || k.includes('RUSAK')) return send(200, { name: 'models/gemini-3.6-flash' });
     return send(400, { error: { code: 400, message: 'API key not valid', status: 'INVALID_ARGUMENT' } });
   });
   await new Promise((resolve) => fakeGemini.listen(0, '127.0.0.1', resolve));
@@ -465,7 +465,7 @@ test('API key Gemini per pengguna: CRUD sendiri, key tidak saling mengakses', as
     const r = await list(u.token);
     assert.equal(r.status, 200);
     assert.deepEqual(r.body.keys, []);
-    assert.equal(r.body.model, 'gemini-2.5-flash');
+    assert.equal(r.body.model, 'gemini-3.6-flash');
   }
 
   // Validasi input per akun
@@ -487,6 +487,9 @@ test('API key Gemini per pengguna: CRUD sendiri, key tidak saling mengakses', as
   const g = await post(guru.token, { api_key: K2 });
   const s = await post(siswa, { api_key: K3 });
   assert.equal(a.status, 201); assert.equal(g.status, 201); assert.equal(s.status, 201);
+  assert.equal(a.body.model, 'gemini-3.6-flash');
+  assert.equal(g.body.model, 'gemini-3.6-flash');
+  assert.equal(s.body.model, 'gemini-3.6-flash');
   for (const [u, k] of [[admin, a], [guru, g], [{ token: siswa }, s]]) {
     const l = (await list(u.token)).body;
     assert.equal(l.keys.length, 1);
@@ -570,7 +573,7 @@ test('pemakaian Gemini memakai key milik akun yang mengkoreksi', async () => {
   for (const u of [admin, guru, { token: siswa.token }]) {
     const st = await call('/api/gemini/status', { token: u.token });
     assert.equal(st.status, 200);
-    assert.equal(st.body.model, 'gemini-2.5-flash');
+    assert.equal(st.body.model, 'gemini-3.6-flash');
     assert.ok(!JSON.stringify(st.body).includes('AIza'));
   }
   const base = (await usage(siswa.token)).body;
