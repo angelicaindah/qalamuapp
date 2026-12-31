@@ -10,7 +10,7 @@ const tooMany = (message) => (req, res) => res.status(429).json({ message });
 // Pembatas per alamat IP
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 10,
+  limit: 100,
   skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
@@ -28,7 +28,7 @@ const loginEmailLimiter = rateLimit({
 });
 const registerLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
-  limit: Number(process.env.REGISTER_LIMIT) || 30,
+  limit: Number(process.env.REGISTER_LIMIT) || 150,
   standardHeaders: true,
   legacyHeaders: false,
   handler: tooMany('Terlalu banyak pendaftaran dari alamat ini. Coba lagi nanti.'),
@@ -113,8 +113,11 @@ router.post('/login', loginLimiter, loginEmailLimiter, async (req, res, next) =>
 
     const normalizedWanted = wantedRole === 'user' ? 'siswa' : wantedRole;
     if (normalizedWanted !== undefined && normalizedWanted !== user.role)
-      return res.status(403).json({
-        message: `Akun ini terdaftar sebagai "${user.role}". Pilih peran "${user.role}" saat masuk.`,
+            return res.status(403).json({
+        message:
+          user.role === 'admin'
+            ? 'Akun admin masuk lewat halaman khusus: qalamuapp.online/login?panel=pengelola'
+            : `Akun ini terdaftar sebagai "${user.role}". Pilih peran "${user.role}" saat masuk.`,
       });
 
     res.json({
