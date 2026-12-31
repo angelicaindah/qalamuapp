@@ -170,7 +170,7 @@ router.post('/:id/play-token', auth, async (req, res, next) => {
     if (!r) return res.status(404).json({ message: 'Video tidak ditemukan' });
     const token = jwt.sign({ typ: 'media', vid: r.id, id: req.user.id }, process.env.JWT_SECRET, {
       algorithm: 'HS256',
-      expiresIn: '10m',
+      expiresIn: '6h',
     });
     res.json({ token });
   } catch (err) {
