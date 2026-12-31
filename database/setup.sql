@@ -117,6 +117,20 @@ CREATE INDEX IF NOT EXISTS idx_validations_correction ON expert_validations(corr
 DROP TRIGGER IF EXISTS gemini_keys_updated_at ON gemini_keys;
 DROP FUNCTION IF EXISTS set_gemini_keys_updated_at();
 
+-- Database lama: lepas aturan peran lama DULU, baru ubah nilainya
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_constraint
+             WHERE conrelid = 'users'::regclass AND conname = 'users_role_check'
+               AND pg_get_constraintdef(oid) NOT LIKE '%siswa%') THEN
+    ALTER TABLE users DROP CONSTRAINT users_role_check;
+    UPDATE users SET role = 'guru' WHERE role = 'dosen';
+    UPDATE users SET role = 'siswa' WHERE role = 'user';
+    ALTER TABLE users ALTER COLUMN role SET DEFAULT 'siswa';
+    ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('siswa','guru','admin'));
+  END IF;
+END $$;
+
 UPDATE users SET role = 'guru' WHERE role = 'dosen';
 UPDATE users SET role = 'siswa' WHERE role = 'user';
 
