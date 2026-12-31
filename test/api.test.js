@@ -6,17 +6,18 @@ const os = require('node:os');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
-const mysql = require('mysql2/promise');
+const { Pool } = require('pg');
 const http = require('node:http');
 
 // Tes memakai database KHUSUS (bukan .env) dan folder upload sementara, agar data asli tidak tersentuh.
-// Contoh: TEST_DATABASE_URL=mysql://root:sandi@localhost:3306/qalamu_test npm test
+// Contoh: TEST_DATABASE_URL=postgresql://postgres:sandi@localhost:5432/qalamu_test npm test
 const TEST_DB = process.env.TEST_DATABASE_URL;
 if (!TEST_DB) {
   console.error('TEST_DATABASE_URL belum diisi. Buat database kosong untuk tes lalu isi variabel ini.');
   process.exit(1);
 }
-const testPool = mysql.createPool({ uri: TEST_DB, charset: 'utf8mb4' });
+const testPool = new Pool({ connectionString: TEST_DB });
+process.env.DATABASE_URL = TEST_DB;
 const ADMIN_CODE = 'kode-admin-tes';
 const GURU_CODE = 'kode-guru-tes';
 const port = 3100 + Math.floor(Math.random() * 500);
@@ -49,6 +50,15 @@ async function register(name) {
   });
   assert.equal(r.status, 201);
   return r.body.token;
+}
+
+async function registerGuru(name) {
+  const r = await call('/api/auth/register', {
+    method: 'POST',
+    json: { name, email: `${name}-${runId}@mail.com`, password: 'Rahasia123', role: 'guru', admin_code: GURU_CODE },
+  });
+  assert.equal(r.status, 201);
+  return { token: r.body.token, id: r.body.user.id };
 }
 
 const photoForm = () => {
@@ -134,17 +144,10 @@ test('registrasi menolak email tidak valid tanpa membocorkan error internal', as
   assert.ok(!/toLowerCase/.test(b.body.message));
 });
 
-test('username dibatasi polanya dan unik tanpa peduli huruf besar/kecil', async () => {
-  const t1 = await register('user1');
-  const t2 = await register('user2');
-  const bad = await call('/api/profile', { method: 'PUT', token: t1, json: { username: 'a b', gender: 'perempuan' } });
-  assert.equal(bad.status, 400);
-  const blank = await call('/api/profile', { method: 'PUT', token: t1, json: { username: '   ', gender: 'perempuan' } });
-  assert.equal(blank.status, 400);
-  const ok = await call('/api/profile', { method: 'PUT', token: t1, json: { username: `Ali_${runId}`, gender: 'perempuan' } });
-  assert.equal(ok.status, 200);
-  const dup = await call('/api/profile', { method: 'PUT', token: t2, json: { username: `ali_${runId}`, gender: 'laki-laki' } });
-  assert.equal(dup.status, 409);
+test('edit profil sudah dihapus: PUT /api/profile menjawab 404', async () => {
+  const t = await register('user1');
+  const r = await call('/api/profile', { method: 'PUT', token: t, json: { username: 'ali', gender: 'perempuan' } });
+  assert.equal(r.status, 404);
 });
 
 test('alamat /api yang tidak ada menjawab 404, JSON rusak menjawab 400 tanpa bocor', async () => {
@@ -162,7 +165,7 @@ test('pengingat harian tersedia', async () => {
 });
 
 test('foto: hanya pemilik yang bisa membuka, nama file acak, dihapus bersama riwayat', async () => {
-  const a = await register('pemilik');
+  const { token: a } = await registerGuru('pemilik');
   const b = await register('oranglain');
 
   const up = await call('/api/corrections', { method: 'POST', token: a, form: photoForm() });
@@ -219,7 +222,7 @@ test('login dibatasi setelah 10 percobaan gagal', async () => {
 });
 
 test('laporan peningkatan: kosong untuk pengguna baru, terisi setelah koreksi, terpisah antar pengguna', async () => {
-  const a = await register('laporan1');
+  const { token: a } = await registerGuru('laporan1');
   const b = await register('laporan2');
 
   const kosong = await call('/api/report', { token: a });
@@ -309,15 +312,15 @@ test('admin: pengguna tak ada -> 404, tidak bisa ubah/hapus diri sendiri', async
 
 test('akun yang dihapus langsung kehilangan akses dan fotonya ikut terhapus dari disk', async () => {
   const admin = await withRole('adm-del', 'admin');
-  const reg = await call('/api/auth/register', { method: 'POST', json: { name: 'Hapus', email: `hapus-${runId}@mail.com`, password: 'Rahasia123' } });
-  const tok = reg.body.token;
+  const guru = await registerGuru('hapus');
+  const tok = guru.token;
   const up = await call('/api/corrections', { method: 'POST', token: tok, form: photoForm() });
   assert.equal(up.status, 201);
   const row = await call(`/api/corrections/${up.body.id}`, { token: tok });
   const stored = path.join(tmp, 'uploads', row.body.image_path);
   assert.ok(fs.existsSync(stored));
 
-  assert.equal((await call(`/api/admin/users/${reg.body.user.id}`, { method: 'DELETE', token: admin.token })).status, 200);
+  assert.equal((await call(`/api/admin/users/${guru.id}`, { method: 'DELETE', token: admin.token })).status, 200);
   await new Promise((r) => setTimeout(r, 200));
   assert.ok(!fs.existsSync(stored), 'foto milik akun yang dihapus harus ikut terhapus');
   // Token lama (masih berlaku 7 hari) tidak boleh dipakai lagi: sebelumnya menghasilkan 201/500
@@ -361,14 +364,6 @@ test('batas login tetap berlaku walau penyerang mengganti-ganti IP (X-Forwarded-
   }
   assert.ok(statuses.slice(0, 10).every((s) => s === 401));
   assert.ok(statuses.slice(10).every((s) => s === 429), `diterima: ${statuses}`);
-});
-
-test('dua orang memilih username yang sama bersamaan: satu 200, satu 409 (bukan 500)', async () => {
-  const [a, b] = [await register('balap1'), await register('balap2')];
-  const un = `balap${runId}`;
-  const rs = await Promise.all([a, b].map((t) => call('/api/profile', { method: 'PUT', token: t, json: { username: un, gender: 'laki-laki' } })));
-  assert.deepEqual(rs.map((r) => r.status).sort(), [200, 409]);
-  assert.equal((await call('/api/profile', { method: 'PUT', token: a, json: { username: 'ab', gender: 'laki-laki' } })).status, 400);
 });
 
 test('kata sandi lebih dari 72 byte ditolak; login memakai email tanpa peduli huruf besar', async () => {
@@ -420,14 +415,13 @@ test('video: token putar singkat hanya berlaku untuk satu video; token login tid
 });
 
 test('laporan tidak error walau data mistakes rusak atau berisi kunci aneh', async () => {
-  const reg = await call('/api/auth/register', { method: 'POST', json: { name: 'L', email: `rusak-${runId}@mail.com`, password: 'Rahasia123' } });
-  const uid = reg.body.user.id;
+  const { token, id: uid } = await registerGuru('rusak');
   for (const m of ['[null]', '{"a":1}', 'bukan json', '[{"category":"constructor"},{"category":"__proto__"},{"category":"Harakat"}]'])
     await testPool.query(
-      'INSERT INTO corrections (user_id, image_path, score, total_words, correct_words, mistakes) VALUES (?,?,50,10,5,?)',
+      'INSERT INTO corrections (user_id, image_path, score, total_words, correct_words, mistakes) VALUES ($1,$2,50,10,5,$3)',
       [uid, 'x.png', m]
     );
-  const r = await call('/api/report', { token: reg.body.token });
+  const r = await call('/api/report', { token });
   assert.equal(r.status, 200);
   assert.ok(r.body.categories.every((c) => Number.isFinite(c.score)));
 });
@@ -503,7 +497,10 @@ test('API key Gemini per pengguna: CRUD sendiri, key tidak saling mengakses', as
   assert.equal((await list(siswa)).body.keys.find((k) => k.id === s.body.id).key_hint, `••••${K3.slice(-4)}`);
 
   // Key disimpan terenkripsi dan milik pemiliknya
-  const [[row]] = await testPool.query('SELECT api_key_enc, user_id FROM gemini_keys WHERE id = ?', [g.body.id]);
+  const { rows: [row] } = await testPool.query(
+    'SELECT api_key_enc, user_id FROM gemini_keys WHERE id = $1',
+    [g.body.id]
+  );
   assert.ok(!row.api_key_enc.includes(K2));
   assert.equal(row.user_id, guru.id);
 
@@ -590,13 +587,15 @@ test('pemakaian Gemini memakai key milik akun yang mengkoreksi', async () => {
     // Koreksi memakai Gemini (palsu) -> tercatat sukses beserta token dan pemilik key
     const ok = await call('/api/corrections', { method: 'POST', token: siswa.token, form: photoForm() });
     assert.equal(ok.status, 201);
-    assert.equal(ok.body.score, 90);
-    const [[row]] = await testPool.query(
+    assert.equal(ok.body.pending, true); // siswa tidak langsung melihat skor
+    const { rows: [saved] } = await testPool.query('SELECT score FROM corrections WHERE id = $1', [ok.body.id]);
+    assert.equal(saved.score, 90);
+    const { rows: [row] } = await testPool.query(
       'SELECT key_id, user_id, ok, total_tokens FROM gemini_usage ORDER BY id DESC LIMIT 1'
     );
     assert.equal(row.key_id, k.body.id);
     assert.equal(row.user_id, siswa.id);
-    assert.equal(row.ok, 1);
+    assert.equal(row.ok, true);
     assert.equal(row.total_tokens, 120);
 
     const after = (await usage(guru.token)).body;
@@ -631,7 +630,7 @@ test('expert judgement: hanya guru yang menilai, hasil AI utuh, riwayat terkunci
   const guru = reg.body.token;
   const up = await call('/api/corrections', { method: 'POST', token: siswa, form: photoForm() });
   const url = `/api/guru/reviews/${up.body.id}`;
-  const nilai = { decision: 'revisi', skor_baca: 4, skor_koreksi: 2, skor_penjelasan: 3, final_text: 'ذَهَبَ' };
+  const nilai = { decision: 'revisi', skor_baca: 4, skor_koreksi: 2, skor_penjelasan: 3, final_score: 60, final_text: 'ذَهَبَ' };
 
   assert.equal((await call(url, { token: siswa })).status, 403);
   assert.equal((await call(url, { method: 'POST', token: siswa, json: nilai })).status, 403);
@@ -642,7 +641,8 @@ test('expert judgement: hanya guru yang menilai, hasil AI utuh, riwayat terkunci
 
   const mine = await call(`/api/corrections/${up.body.id}`, { token: siswa });
   assert.equal(mine.body.validation.decision, 'revisi');
-  assert.equal(mine.body.corrected_text, up.body.corrected_text);
+  assert.equal(mine.body.score, 60);
+  assert.equal(mine.body.corrected_text, undefined); // hasil AI tetap disembunyikan bila direvisi
   assert.equal((await call(`/api/corrections/${up.body.id}`, { method: 'DELETE', token: siswa })).status, 409);
   const done = await call('/api/guru/reviews?status=done', { token: guru });
   assert.ok(done.body.some((r) => r.id === up.body.id));

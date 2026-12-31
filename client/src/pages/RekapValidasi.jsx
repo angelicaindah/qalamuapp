@@ -4,7 +4,7 @@ import { api } from '../api/client';
 const LABEL = { disetujui: 'Disetujui', revisi: 'Direvisi', ditolak: 'Ditolak' };
 const COLUMNS = [
   ['correction_id', 'ID Tulisan'], ['created_at', 'Tanggal'], ['siswa', 'Siswa'], ['guru', 'Guru'],
-  ['decision', 'Keputusan'], ['skor_baca', 'Skor Baca'], ['skor_koreksi', 'Skor Koreksi'],
+  ['decision', 'Keputusan'], ['skor_ai', 'Skor AI'], ['nilai_akhir', 'Nilai Akhir'], ['skor_baca', 'Skor Baca'], ['skor_koreksi', 'Skor Koreksi'],
   ['skor_penjelasan', 'Skor Penjelasan'], ['notes', 'Catatan'],
 ];
 const fmtDate = (d) => new Date(d).toLocaleDateString('id-ID', { dateStyle: 'medium' });

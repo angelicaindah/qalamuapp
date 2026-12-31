@@ -2,42 +2,39 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Menu, X, Play, Camera, Search, Check } from 'lucide-react';
 
+// Contoh ilustrasi untuk empat kategori kesalahan yang dipakai aplikasi
 const aspects = {
-  nahwu: {
-    label: "Nahwu (I'rab & Huruf Jar)",
-    score: 'Skor 92',
+  harakat: {
+    label: 'Harakat',
+    score: 'Skor 88',
     wrong: 'الْمَدْرَسَةُ',
     correct: 'الْمَدْرَسَةِ',
-    sentence: 'ذَهَبَ الطَّالِبُ إِلَى الْمَدْرَسَةِ صَبَاحًا',
-    category: 'Nahwu (Jar-Majrur)',
-    explanation: 'Kata setelah huruf jar "إِلَى" wajib berharakat kasrah (majrur), bukan dhammah.',
+    sentence: 'ذَهَبَ الطَّالِبُ إِلَى الْمَدْرَسَةِ',
+    explanation: 'Kata setelah huruf jar "إِلَى" berharakat kasrah, bukan dhammah.',
   },
-  harakat: {
-    label: 'Harakat & Panjang Pendek (Mad)',
-    score: 'Skor 88',
-    wrong: 'كِتَبٌ',
-    correct: 'كِتَابٌ',
-    sentence: 'هٰذَا كِتَابٌ مُفِيدٌ لِلطُّلَّابِ',
-    category: 'Harakat & Mad',
-    explanation: 'Huruf ta (ت) pada kata "كِتَابٌ" diikuti alif mad sehingga dibaca panjang dua harakat.',
-  },
-  imla: {
-    label: "Imla' (Titik Huruf & Ta Marbutah)",
+  bentuk: {
+    label: 'Bentuk Huruf',
     score: 'Skor 84',
-    wrong: 'الرساله',
-    correct: 'الرِّسَالَةُ',
-    sentence: 'كَتَبَ أَحْمَدُ الرِّسَالَةَ بِالْقَلَمِ',
-    category: "Imla' (Ta Marbutah)",
-    explanation: "Akhiran kata benda muannats memakai ta marbutah (ة) dengan dua titik di atas, bukan ha (ه).",
+    wrong: 'حَدِيدٌ',
+    correct: 'جَدِيدٌ',
+    sentence: 'هٰذَا كِتَابٌ جَدِيدٌ',
+    explanation: 'Huruf jim (ج) memiliki satu titik. Tanpa titik, huruf itu terbaca ha (ح).',
   },
-  sharaf: {
-    label: 'Sharaf (Perubahan Bentuk Kata)',
-    score: 'Skor 90',
-    wrong: 'يَكْتُبُونَ الطَّالِبُ',
-    correct: 'يَكْتُبُ الطَّالِبُ',
-    sentence: 'يَكْتُبُ الطَّالِبُ الدَّرْسَ فِي الدَّفْتَرِ',
-    category: "Sharaf (Kesesuaian Fi'il)",
-    explanation: 'Jika fi\'il berada di depan fa\'il tunggal, gunakan bentuk mufrad "يَكْتُبُ" tanpa wawu jama\'.',
+  sambung: {
+    label: 'Sambung Huruf',
+    score: 'Skor 80',
+    wrong: 'ك ت ا ب',
+    correct: 'كِتَابٌ',
+    sentence: 'هٰذَا كِتَابٌ مُفِيدٌ',
+    explanation: 'Kaf, ta, dan alif disambung. Alif tidak menyambung ke huruf sesudahnya, sehingga ba ditulis terpisah.',
+  },
+  ejaan: {
+    label: 'Ejaan',
+    score: 'Skor 86',
+    wrong: 'الرِّسَالَهَ',
+    correct: 'الرِّسَالَةَ',
+    sentence: 'كَتَبَ أَحْمَدُ الرِّسَالَةَ',
+    explanation: 'Akhiran kata ini memakai ta marbutah (ة) dengan dua titik, bukan ha (ه).',
   },
 };
 
@@ -61,27 +58,27 @@ const reminders = [
 
 const videos = [
   {
-    id: 'dQw4w9WgXcQ',
-    arab: 'الْحَرَكَاتُ وَالْمَدُّ',
+    id: 'C57MFJsuaYk',
+    arab: 'الْحَرَكَاتُ',
     level: 'Tingkat Pemula',
-    title: 'Dasar Harakat & Panjang Pendek (Mad)',
-    desc: 'Pahami peletakan fathah, kasrah, dhammah, dan sukun agar tulisan mudah dibaca.',
+    title: 'Mengenal Fathah, Kasrah, dan Dhammah',
+    desc: 'Pengenalan tiga harakat dasar dalam tulisan Arab.',
     gradient: 'from-tealbrand-700 to-navy',
   },
   {
-    id: 'aqz-KE-bpKQ',
+    id: 'CNZX839drv8',
     arab: 'هَمْزَةُ الْوَصْلِ',
     level: "Kaidah Imla'",
-    title: "Hamzah Washal vs Hamzah Qatha'",
-    desc: 'Trik praktis membedakan penulisan hamzah di awal kata benda dan kata kerja.',
+    title: "Perbedaan Hamzah Qatha' dan Hamzah Washal",
+    desc: 'Penjelasan Ustadz Dr. Rizki Gumilar tentang dua jenis hamzah.',
     gradient: 'from-navy to-tealbrand-800',
   },
   {
-    id: 'M7lc1UVf-VE',
+    id: 'k9QmoCKaRTY',
     arab: 'الْإِمْلَاءُ الْيَوْمِيُّ',
     level: 'Praktik Langsung',
-    title: "Latihan Imla' Kalimat Sehari-hari",
-    desc: 'Latihan dikte kalimat pendek dan pengecekan harakat akhir sesuai kaidah nahwu.',
+    title: "Latihan Imla' Dasar, Level 1",
+    desc: 'Latihan dikte bahasa Arab untuk persiapan ujian masuk Gontor.',
     gradient: 'from-tealbrand-600 to-tealbrand-800',
   },
 ];
@@ -89,15 +86,15 @@ const videos = [
 const faqs = [
   {
     q: 'Bagaimana cara kerja koreksi tulisan di QalaMu?',
-    a: 'Cukup foto tulisan tangan Bahasa Arab dari buku atau kertas menggunakan kamera/galeri. QalaMu memproses gambar dengan AI multimodal untuk membaca huruf dan harakat, lalu menampilkan skor serta detail perbaikannya.',
+    a: 'Cukup foto tulisan tangan Bahasa Arab dari buku atau kertas menggunakan kamera/galeri. QalaMu memproses gambar dengan AI multimodal untuk membaca huruf dan harakat, lalu memberi skor dan catatan perbaikan. Untuk siswa, hasilnya tampil setelah diperiksa guru.',
   },
   {
     q: 'Kesalahan apa saja yang bisa dideteksi?',
-    a: "QalaMu memeriksa 4 aspek utama: ketepatan harakat & mad, kaidah penulisan imla' (titik huruf, hamzah, ta marbutah), tata bahasa nahwu (i'rab), dan bentuk kata sharaf.",
+    a: 'Kesalahan dikelompokkan ke dalam 4 kategori: Harakat, Bentuk Huruf, Sambung Huruf, dan Ejaan.',
   },
   {
-    q: 'Apa perbedaan akun Pengguna dan Admin?',
-    a: 'Akun Pengguna berfokus pada koreksi tulisan, riwayat, laporan peningkatan, dan menonton Kelas Video. Akun Admin memiliki akses tambahan untuk mengunggah dan mengelola materi Kelas Video.',
+    q: 'Apa perbedaan akun Siswa, Guru, dan Admin?',
+    a: 'Siswa mengirim tulisan, mengerjakan kuis, dan melihat nilai. Guru memvalidasi koreksi, memantau siswa, dan mengelola Kelas Video. Admin mengelola akun, memantau siswa, mengelola video, dan melihat rekap validasi.',
   },
   {
     q: 'Apakah bisa dipakai lewat HP maupun laptop?',
@@ -107,7 +104,7 @@ const faqs = [
 
 export default function Landing() {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [activeAspect, setActiveAspect] = useState('nahwu');
+  const [activeAspect, setActiveAspect] = useState('harakat');
   const [remIdx, setRemIdx] = useState(0);
   const [openFaq, setOpenFaq] = useState(0);
   const [activeVideo, setActiveVideo] = useState(null);
@@ -205,10 +202,10 @@ export default function Landing() {
                 Platform Koreksi Tulisan Bahasa Arab Berbasis AI
               </div>
               <h1 className="font-display text-3xl sm:text-5xl font-bold text-navy leading-[1.15] tracking-tight">
-                Koreksi Tulisan Bahasa Arab Lebih <span className="text-tealbrand-600">Cepat &amp; Akurat</span>
+                Koreksi Tulisan Bahasa Arab dengan <span className="text-tealbrand-600">AI dan Guru</span>
               </h1>
               <p className="text-sm sm:text-base text-slate-600 mt-5 leading-relaxed max-w-xl">
-                Cukup foto tulisan tangan Arabmu dari kamera atau galeri. QalaMu membaca harakat, memeriksa kaidah imla&apos;, nahwu, dan sharaf, lalu menampilkan perbaikan lengkap beserta penjelasannya.
+                Cukup foto tulisan tangan Arabmu dari kamera atau galeri. AI memeriksa harakat, bentuk huruf, sambung huruf, dan ejaan, lalu guru memvalidasi hasilnya sebelum nilai tampil untuk siswa.
               </p>
 
               <div className="flex flex-wrap items-center gap-3.5 mt-7">
@@ -228,12 +225,12 @@ export default function Landing() {
 
               <div className="grid grid-cols-3 gap-4 mt-9 pt-7 border-t border-[#EAE3D5] max-w-md">
                 <div>
-                  <p className="font-display text-xl sm:text-2xl font-bold text-navy">4 Aspek</p>
-                  <p className="text-xs text-slate-500 mt-0.5">Harakat, Imla&apos;, Nahwu, Sharaf</p>
+                  <p className="font-display text-xl sm:text-2xl font-bold text-navy">4 Kategori</p>
+                  <p className="text-xs text-slate-500 mt-0.5">Harakat, Bentuk, Sambung, Ejaan</p>
                 </div>
                 <div>
-                  <p className="font-display text-xl sm:text-2xl font-bold text-tealbrand-600">&lt; 5 dtk</p>
-                  <p className="text-xs text-slate-500 mt-0.5">Analisis Foto Instan</p>
+                  <p className="font-display text-xl sm:text-2xl font-bold text-tealbrand-600">Guru</p>
+                  <p className="text-xs text-slate-500 mt-0.5">Memvalidasi hasil AI</p>
                 </div>
                 <div>
                   <p className="font-display text-xl sm:text-2xl font-bold text-navy">100%</p>
@@ -255,14 +252,14 @@ export default function Landing() {
                       92
                     </span>
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-navy truncate">Hampir Sempurna · 4/5 Kata Tepat</p>
+                      <p className="text-xs font-bold text-navy truncate">Contoh nilai akhir</p>
                       <p className="font-arabic text-base text-tealbrand-700 truncate" dir="rtl">
                         ذَهَبَ الطَّالِبُ إِلَى الْمَدْرَسَةِ
                       </p>
                     </div>
                   </div>
                   <span className="hidden sm:inline-block px-2.5 py-1 rounded-full bg-tealbrand-50 text-tealbrand-700 text-[11px] font-semibold shrink-0">
-                    Terverifikasi AI
+                    Diperiksa guru
                   </span>
                 </div>
               </div>
@@ -282,14 +279,14 @@ export default function Landing() {
               </h2>
             </div>
             <p className="text-sm text-slate-500 max-w-md">
-              Pilih salah satu aspek penilaian di bawah untuk melihat contoh kesalahan tulisan Arab dan saran perbaikannya secara langsung.
+              Pilih salah satu kategori di bawah untuk melihat contoh kesalahan tulisan Arab dan saran perbaikannya secara langsung.
             </p>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <div className="lg:col-span-7 bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-[#EAE3D5]">
               <div className="rounded-2xl bg-amberbrand-400/90 px-4 py-3 flex items-center justify-between gap-2 mb-5">
-                <span className="text-xs sm:text-sm font-bold text-navy">✨ Mode Pemeriksaan AI Multimodal</span>
+                <span className="text-xs sm:text-sm font-bold text-navy">Contoh koreksi</span>
                 <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-navy text-white">{sim.score}</span>
               </div>
 
@@ -319,7 +316,7 @@ export default function Landing() {
               <div className="mt-5 rounded-2xl bg-cream border border-[#EAE3D5] p-4 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-tealbrand-50 text-tealbrand-700">
-                    {sim.category}
+                    {sim.label}
                   </span>
                   <span className="font-arabic text-base text-slate-500" dir="rtl">
                     {sim.sentence}
@@ -401,19 +398,19 @@ export default function Landing() {
                       <Search className="w-5 h-5" />
                     </div>
                     <p className="text-xs font-bold text-navy">2. Analisis</p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">OCR Harakat AI</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">Diperiksa AI</p>
                   </div>
                   <div className="rounded-2xl bg-sand/70 p-4 text-center">
                     <div className="w-10 h-10 mx-auto rounded-xl bg-navy text-white flex items-center justify-center mb-2">
                       <Check className="w-5 h-5" />
                     </div>
-                    <p className="text-xs font-bold text-navy">3. Perbaiki</p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">Skor &amp; Saran</p>
+                    <p className="text-xs font-bold text-navy">3. Validasi</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">Diperiksa guru</p>
                   </div>
                 </div>
                 <div className="mt-4 rounded-2xl bg-cream p-4 border border-[#EAE3D5] flex items-center justify-between text-xs">
-                  <span className="font-medium text-slate-600">Didukung model multimodal terbaru</span>
-                  <span className="font-bold text-tealbrand-700">Gemini 2.5 Flash</span>
+                  <span className="font-medium text-slate-600">Didukung model multimodal</span>
+                  <span className="font-bold text-tealbrand-700">Google Gemini</span>
                 </div>
               </div>
             </div>
@@ -422,10 +419,10 @@ export default function Landing() {
                 Dirancang untuk Pelajar &amp; Pengajar
               </span>
               <h2 className="font-display text-2xl sm:text-3xl font-bold text-navy leading-snug">
-                Deteksi Harakat &amp; Tata Bahasa dalam Satu Kali Foto
+                Periksa Harakat, Huruf, dan Ejaan dari Satu Foto
               </h2>
               <p className="text-sm sm:text-base text-slate-600 mt-3.5 leading-relaxed">
-                Tidak perlu mengetik ulang di keyboard Arab. Ambil foto catatan di buku tulismu atau unggah foto lewat galeri—QalaMu otomatis menandai bagian yang perlu diperbaiki beserta alasannya.
+                Tidak perlu mengetik ulang di keyboard Arab. Ambil foto catatan di buku tulismu atau unggah foto lewat galeri—AI menandai bagian yang perlu diperbaiki beserta alasannya, lalu guru memeriksanya.
               </p>
               <Link
                 to="/login"
@@ -445,7 +442,7 @@ export default function Landing() {
                 Pantau Perkembangan Skor di Setiap Kategori
               </h2>
               <p className="text-sm sm:text-base text-slate-600 mt-3.5 leading-relaxed">
-                Setiap hasil koreksi tersimpan rapi di Riwayat dan dirangkum dalam grafik skor rata-rata. Kamu bisa melihat aspek mana yang sudah kuat dan mana yang masih perlu latihan tambahan.
+                Setiap tulisan tersimpan di Riwayat. Koreksi yang disetujui guru dirangkum per kategori di Profil & Laporan. Kamu bisa melihat aspek mana yang sudah kuat dan mana yang masih perlu latihan tambahan.
               </p>
               <Link
                 to="/login"
@@ -458,9 +455,9 @@ export default function Landing() {
               <div className="bg-white rounded-3xl p-6 shadow-sm border border-[#EAE3D5]">
                 <div className="flex items-center justify-between mb-5">
                   <div>
-                    <p className="text-xs text-slate-500">Rata-rata Skor Mingguan</p>
+                    <p className="text-xs text-slate-500">Contoh laporan: skor rata-rata</p>
                     <p className="font-display text-2xl font-bold text-navy">
-                      86.5 <span className="text-xs font-semibold text-tealbrand-600">+8% pekan ini</span>
+                      86
                     </p>
                   </div>
                   <span className="px-3 py-1 rounded-full bg-tealbrand-50 text-tealbrand-700 text-xs font-semibold">
@@ -469,10 +466,10 @@ export default function Landing() {
                 </div>
                 <div className="space-y-3.5">
                   {[
-                    { name: 'Sharaf', pct: '91%', color: 'bg-tealbrand-500', text: 'text-tealbrand-700' },
+                    { name: 'Bentuk Huruf', pct: '91%', color: 'bg-tealbrand-500', text: 'text-tealbrand-700' },
                     { name: 'Harakat', pct: '88%', color: 'bg-tealbrand-500', text: 'text-tealbrand-700' },
-                    { name: 'Nahwu', pct: '85%', color: 'bg-amberbrand-400', text: 'text-amberbrand-600' },
-                    { name: "Imla'", pct: '82%', color: 'bg-navy', text: 'text-navy' },
+                    { name: 'Sambung Huruf', pct: '85%', color: 'bg-amberbrand-400', text: 'text-amberbrand-600' },
+                    { name: 'Ejaan', pct: '82%', color: 'bg-navy', text: 'text-navy' },
                   ].map((item) => (
                     <div key={item.name}>
                       <div className="flex justify-between text-xs font-semibold mb-1">
@@ -575,7 +572,7 @@ export default function Landing() {
                 Mulai tingkatkan kualitas tulisan Bahasa Arabmu hari ini.
               </h2>
               <p className="text-sm text-slate-300 mt-2.5 leading-relaxed">
-                Daftar gratis dalam hitungan detik, unggah foto tulisan tanganmu, dan dapatkan evaluasi lengkap dari QalaMu.
+                Daftar gratis dalam hitungan detik, unggah foto tulisan tanganmu, dan terima nilai serta catatan setelah guru memeriksanya.
               </p>
             </div>
             <Link

@@ -8,18 +8,24 @@ const router = express.Router();
 router.get('/', auth, async (req, res, next) => {
   try {
     const rows = await db.all(
-      'SELECT score, total_words, mistakes FROM corrections WHERE user_id = $1',
+      `SELECT c.score, c.total_words, c.mistakes, v.decision, COALESCE(v.final_score, CASE WHEN v.decision = 'disetujui' THEN c.score END) AS nilai
+       FROM corrections c
+       LEFT JOIN expert_validations v ON v.id = (SELECT MAX(id) FROM expert_validations WHERE correction_id = c.id)
+       WHERE c.user_id = $1`,
       [req.user.id]
     );
 
-    const scores = rows.map((r) => r.score).filter((n) => Number.isFinite(n));
+    // Siswa: hanya yang sudah dinilai guru. Kategori hanya dari koreksi AI yang disetujui guru.
+    const siswa = req.user.role === 'siswa';
+    const graded = siswa ? rows.filter((r) => r.decision) : rows;
+    const scores = graded.map((r) => (siswa ? r.nilai : r.score)).filter((n) => Number.isFinite(n));
     const average_score = scores.length
       ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)
       : null;
 
     const errors = Object.fromEntries(CATEGORIES.map((c) => [c, 0]));
     let words = 0;
-    for (const r of rows) {
+    for (const r of siswa ? graded.filter((g) => g.decision === 'disetujui') : rows) {
       if (!r.total_words) continue;
       words += r.total_words;
       let list = [];
@@ -38,7 +44,7 @@ router.get('/', auth, async (req, res, next) => {
       score: words ? Math.max(0, Math.round(100 * (1 - errors[name] / words))) : null,
     }));
 
-    res.json({ average_score, total_corrections: rows.length, categories });
+    res.json({ average_score, total_corrections: graded.length, pending: rows.length - graded.length, categories });
   } catch (err) {
     next(err);
   }

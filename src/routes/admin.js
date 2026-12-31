@@ -55,7 +55,8 @@ router.get('/validations', async (req, res, next) => {
   try {
     const rows = await db.all(
       `SELECT v.correction_id, v.created_at, s.name AS siswa, g.name AS guru,
-              v.decision, v.skor_baca, v.skor_koreksi, v.skor_penjelasan, v.notes
+              v.decision, c.score AS skor_ai,
+              COALESCE(v.final_score, CASE WHEN v.decision = 'disetujui' THEN c.score END) AS nilai_akhir, v.skor_baca, v.skor_koreksi, v.skor_penjelasan, v.notes
        FROM expert_validations v
        JOIN (
          SELECT correction_id, MAX(id) AS id FROM expert_validations GROUP BY correction_id

@@ -33,7 +33,7 @@ function Review({ id, onBack, onSaved }) {
         const last = d.history[0] || {};
         setData(d);
         setForm({
-          decision: last.decision || '', skor_baca: last.skor_baca || 0, skor_koreksi: last.skor_koreksi || 0,
+          decision: last.decision || '', final_score: last.final_score ?? d.score, skor_baca: last.skor_baca || 0, skor_koreksi: last.skor_koreksi || 0,
           skor_penjelasan: last.skor_penjelasan || 0, final_text: last.final_text || '',
           missed: last.missed || '', notes: last.notes || '',
         });
@@ -56,7 +56,7 @@ function Review({ id, onBack, onSaved }) {
     setErr('');
     setSaving(true);
     try {
-      await api(`/api/guru/reviews/${id}`, { method: 'POST', body: form });
+      await api(`/api/guru/reviews/${id}`, { method: 'POST', body: { ...form, final_score: form.final_score === '' ? null : Number(form.final_score) } });
       onSaved();
     } catch (ex) {
       setErr(ex.message);
@@ -89,6 +89,7 @@ function Review({ id, onBack, onSaved }) {
               {data.ai_model === 'mock' && (
                 <p className="text-xs text-red-600 mb-2">Ini data contoh, bukan hasil AI. Jangan dipakai sebagai data penelitian.</p>
               )}
+              <p className="text-sm font-bold text-navy mb-2">Skor AI: {data.score}</p>
               <DetailKoreksi data={data} />
             </div>
           </div>
@@ -108,11 +109,17 @@ function Review({ id, onBack, onSaved }) {
               <legend className="text-xs font-semibold text-slate-600 mb-1">Keputusan</legend>
               {DECISIONS.map((d) => (
                 <label key={d.id} className="flex items-center gap-2 py-1 text-sm text-navy">
-                  <input type="radio" name="decision" checked={form.decision === d.id} onChange={() => set('decision', d.id)} />
+                  <input type="radio" name="decision" checked={form.decision === d.id} onChange={() => setForm((f) => ({ ...f, decision: d.id, final_score: d.id === 'disetujui' ? data.score : f.final_score }))} />
                   {d.label}
                 </label>
               ))}
             </fieldset>
+            <label className="block text-xs font-semibold text-slate-600">
+              Nilai akhir untuk siswa (0-100)
+              <input type="number" min="0" max="100" step="1" value={form.final_score}
+                readOnly={form.decision === 'disetujui'}
+                onChange={(e) => set('final_score', e.target.value)} className={field} />
+            </label>
             <label className="block text-xs font-semibold text-slate-600">
               Koreksi yang seharusnya {form.decision === 'disetujui' ? '(opsional)' : '(wajib bila direvisi atau ditolak)'}
               <textarea dir="auto" rows={3} value={form.final_text} onChange={(e) => set('final_text', e.target.value)} className={`${field} font-arabic text-lg`} />
@@ -136,7 +143,7 @@ function Review({ id, onBack, onSaved }) {
                 {data.history.map((h) => (
                   <p key={h.id} className="text-xs text-slate-500">
                     {fmtDate(h.created_at)}, {h.guru_name || 'guru terhapus'}: {DECISIONS.find((d) => d.id === h.decision)?.label}
-                    {' '}(skor {h.skor_baca}, {h.skor_koreksi}, {h.skor_penjelasan})
+                    {' '}(nilai akhir {h.final_score ?? '-'}, skor {h.skor_baca}, {h.skor_koreksi}, {h.skor_penjelasan})
                   </p>
                 ))}
               </div>

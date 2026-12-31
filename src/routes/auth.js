@@ -126,7 +126,6 @@ router.post('/login', loginLimiter, loginEmailLimiter, async (req, res, next) =>
         username: user.username,
         gender: user.gender,
         role: user.role,
-        profile_complete: user.role !== 'siswa' || !!(user.username && user.gender),
       },
     });
   } catch (err) {

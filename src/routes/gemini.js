@@ -11,7 +11,7 @@ router.use(auth);
 router.get('/status', async (req, res, next) => {
   try {
     const row = await db.get(
-      'SELECT id, key_last4 FROM gemini_keys WHERE user_id = $1 AND is_active = 1 ORDER BY id DESC LIMIT 1',
+      'SELECT id, key_last4 FROM gemini_keys WHERE user_id = $1 AND is_active = TRUE ORDER BY id DESC LIMIT 1',
       [req.user.id]
     );
     const envKey = !!(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY);
