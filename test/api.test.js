@@ -112,6 +112,8 @@ before(async () => {
       GURU_CODE,
       TRUST_PROXY: '1',
       REGISTER_LIMIT: '10000',
+      // tanpa retry: fake server sengaja mengembalikan 429/500 dan hasilnya harus cepat
+      GEMINI_MAX_ATTEMPTS: '1',
     },
     stdio: ['ignore', 'pipe', 'inherit'],
   });

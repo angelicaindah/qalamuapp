@@ -106,7 +106,7 @@ function toAiError(err, provider = 'Gemini') {
 }
 
 async function generateGemini(client, model, parts, usageBase) {
-  const attempts = 3;
+  const attempts = Number(process.env.GEMINI_MAX_ATTEMPTS ?? 3);
   let lastErr;
   for (let attempt = 1; attempt <= attempts; attempt++) {
     try {

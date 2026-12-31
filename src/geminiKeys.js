@@ -1,5 +1,4 @@
 // API key Gemini per pengguna. Model dikunci ke gemini-3.6-flash.
-const { GoogleGenAI } = require('@google/genai');
 const db = require('./db');
 const { decrypt } = require('./secret');
 
@@ -26,20 +25,31 @@ const reject = (status, message) => Object.assign(new Error(message), { expose: 
 // "Connect": memastikan key diterima Google dengan membaca info model (tidak memakai kuota generate).
 // GEMINI_BASE_URL opsional (proxy / pengujian).
 async function verifyKey(apiKey) {
-  const client = new GoogleGenAI({
-    apiKey,
-    apiVersion: 'v1beta',
-    httpOptions: { timeout: 15000, ...(process.env.GEMINI_BASE_URL ? { baseUrl: process.env.GEMINI_BASE_URL } : {}) },
-  });
+  const base = (process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com').replace(/\/+$/, '');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  let res;
   try {
-    await client.models.get({ model: GEMINI_MODEL });
+    // fetch, bukan SDK: SDK retry otomatis (maxRetries 4) yang bikin validasi key
+    // lama berulang ketika Gemini balas 429/500.
+    res = await fetch(`${base}/v1beta/models/${GEMINI_MODEL}`, {
+      headers: { 'x-goog-api-key': apiKey },
+      signal: controller.signal,
+    });
   } catch (err) {
-    const status = Number(err?.status);
-    if (status === 400 || status === 401 || status === 403)
-      throw reject(400, 'API key ditolak Gemini. Periksa kembali key-nya.');
-    if (status === 404) throw reject(400, `Key valid, tetapi model ${GEMINI_MODEL} tidak tersedia untuk key ini.`);
-    if (status === 429) throw reject(429, 'Kuota Gemini habis atau terlalu banyak permintaan. Coba lagi nanti.');
     console.error('Gagal menghubungi Gemini:', err?.message || err);
+    throw reject(502, 'Tidak dapat menghubungi Gemini. Periksa koneksi internet server lalu coba lagi.');
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const status = res.status;
+  if (status === 400 || status === 401 || status === 403)
+    throw reject(400, 'API key ditolak Gemini. Periksa kembali key-nya.');
+  if (status === 404) throw reject(400, `Key valid, tetapi model ${GEMINI_MODEL} tidak tersedia untuk key ini.`);
+  if (status === 429) throw reject(429, 'Kuota Gemini habis atau terlalu banyak permintaan. Coba lagi nanti.');
+  if (!res.ok) {
+    console.error('Gagal menghubungi Gemini:', status);
     throw reject(502, 'Tidak dapat menghubungi Gemini. Periksa koneksi internet server lalu coba lagi.');
   }
 }
