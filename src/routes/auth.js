@@ -19,7 +19,7 @@ const loginLimiter = rateLimit({
 // Pembatas per email: tetap berlaku walaupun penyerang mengganti-ganti IP (mis. memalsukan X-Forwarded-For)
 const loginEmailLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 10,
+  limit: 30, // harus di atas MAX_FAILED agar kunci 3 menit tidak berubah jadi blokir 15 menit
   skipSuccessfulRequests: true,
   standardHeaders: false,
   legacyHeaders: false,
@@ -42,7 +42,10 @@ const resetLimiter = rateLimit({
   keyGenerator: (req) => 'reset:' + String((req.body && req.body.email) || '').trim().toLowerCase().slice(0, 254),
   handler: tooMany('Terlalu banyak percobaan. Coba lagi dalam 15 menit atau minta bantuan guru.'),
 });
-const MAX_FAILED = 5;
+const MAX_FAILED = 7; // salah sandi sebanyak ini = akun dikunci sementara
+const LOCK_SECONDS = 3 * 60;
+const locked = (res, retryAfter) =>
+  res.status(429).json({ message: 'Terlalu sering salah sandi. Tunggu sebentar, lalu coba lagi.', retryAfter });
 const PASSWORD_RULE = 'Kata sandi minimal 8 karakter, mengandung 1 huruf besar dan 1 angka';
 const passwordError = (pw) => {
   if (pw.length < 8 || !/[A-Z]/.test(pw) || !/[0-9]/.test(pw)) return PASSWORD_RULE;
@@ -121,19 +124,25 @@ router.post('/login', loginLimiter, loginEmailLimiter, async (req, res, next) =>
       return res.status(400).json({ message: 'Email dan kata sandi wajib diisi' });
 
     const user = await db.get('SELECT * FROM users WHERE email = $1', [email.trim().toLowerCase()]);
+    const wait = user && user.locked_until ? Math.ceil((user.locked_until - Date.now()) / 1000) : 0;
+    if (wait > 0) return locked(res, Math.min(wait, LOCK_SECONDS));
     const ok = await bcrypt.compare(password.slice(0, 200), user ? user.password_hash : DUMMY_HASH);
     if (!user || !ok) {
-      let lupaSandi = false;
-      if (user && user.role === 'siswa') {
+      if (user) {
+        // Hitungan diulang dari 0 setiap kali kunci dipasang
         const row = await db.get(
-          'UPDATE users SET failed_logins = failed_logins + 1 WHERE id = $1 RETURNING failed_logins',
-          [user.id]
+          `UPDATE users SET
+             failed_logins = CASE WHEN failed_logins + 1 >= $2 THEN 0 ELSE failed_logins + 1 END,
+             locked_until = CASE WHEN failed_logins + 1 >= $2 THEN NOW() + make_interval(secs => $3) ELSE NULL END
+           WHERE id = $1 RETURNING locked_until`,
+          [user.id, MAX_FAILED, LOCK_SECONDS]
         );
-        lupaSandi = row.failed_logins >= MAX_FAILED;
+        if (row.locked_until) return locked(res, LOCK_SECONDS);
       }
-      return res.status(401).json({ message: 'Email atau kata sandi salah', lupaSandi });
+      return res.status(401).json({ message: 'Email atau kata sandi salah' });
     }
-    if (user.failed_logins) await db.query('UPDATE users SET failed_logins = 0 WHERE id = $1', [user.id]);
+    if (user.failed_logins || user.locked_until)
+      await db.query('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = $1', [user.id]);
 
     const normalizedWanted = wantedRole === 'user' ? 'siswa' : wantedRole;
     if (normalizedWanted !== undefined && normalizedWanted !== user.role)
@@ -160,7 +169,7 @@ router.post('/login', loginLimiter, loginEmailLimiter, async (req, res, next) =>
   }
 });
 
-// Lupa Sandi: hanya akun siswa yang sudah salah sandi 5x, dan nama lengkapnya harus cocok
+// Lupa Sandi: nama lengkap harus cocok dengan email
 router.post('/reset-password', resetLimiter, async (req, res, next) => {
   try {
     const { email, name, password } = req.body || {};
@@ -169,12 +178,12 @@ router.post('/reset-password', resetLimiter, async (req, res, next) => {
     const pwError = passwordError(password);
     if (pwError) return res.status(400).json({ message: pwError });
 
-    const user = await db.get('SELECT id, name, role, failed_logins FROM users WHERE email = $1', [email.trim().toLowerCase()]);
-    if (!user || user.role !== 'siswa' || user.failed_logins < MAX_FAILED || normalizeName(user.name) !== normalizeName(name))
-      return res.status(403).json({ message: 'Belum bisa ganti sandi. Cek lagi email dan nama lengkapmu, atau minta bantuan guru.' });
+    const user = await db.get('SELECT id, name, failed_logins FROM users WHERE email = $1', [email.trim().toLowerCase()]);
+    if (!user || normalizeName(user.name) !== normalizeName(name))
+      return res.status(403).json({ message: 'Belum bisa ganti sandi. Cek lagi data yang kamu isi, atau minta bantuan.' });
 
     const hash = await bcrypt.hash(password, 10);
-    await db.query('UPDATE users SET password_hash = $1, failed_logins = 0 WHERE id = $2', [hash, user.id]);
+    await db.query('UPDATE users SET password_hash = $1, failed_logins = 0, locked_until = NULL WHERE id = $2', [hash, user.id]);
     res.json({ message: 'Sandi baru sudah disimpan. Silakan masuk.' });
   } catch (err) {
     next(err);

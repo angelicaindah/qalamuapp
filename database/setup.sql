@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS users (
 
 -- Hitungan salah sandi berturut-turut (untuk fitur Lupa Sandi)
 ALTER TABLE users ADD COLUMN IF NOT EXISTS failed_logins INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS locked_until TIMESTAMPTZ;
 
 CREATE TABLE IF NOT EXISTS corrections (
   id SERIAL PRIMARY KEY,

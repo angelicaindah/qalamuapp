@@ -219,8 +219,8 @@ test('login dibatasi setelah 10 percobaan gagal', async () => {
     const r = await call('/api/auth/login', { method: 'POST', json: { email: `target-${runId}@mail.com`, password: 'salah-salah' } });
     statuses.push(r.status);
   }
-  assert.ok(statuses.slice(0, 10).every((s) => s === 401));
-  assert.ok(statuses.slice(10).every((s) => s === 429));
+  assert.ok(statuses.slice(0, 6).every((s) => s === 401));
+  assert.ok(statuses.slice(6).every((s) => s === 429));
 });
 
 test('laporan peningkatan: kosong untuk pengguna baru, terisi setelah koreksi, terpisah antar pengguna', async () => {
@@ -364,8 +364,8 @@ test('batas login tetap berlaku walau penyerang mengganti-ganti IP (X-Forwarded-
     });
     statuses.push(res.status);
   }
-  assert.ok(statuses.slice(0, 10).every((s) => s === 401));
-  assert.ok(statuses.slice(10).every((s) => s === 429), `diterima: ${statuses}`);
+  assert.ok(statuses.slice(0, 6).every((s) => s === 401));
+  assert.ok(statuses.slice(6).every((s) => s === 429), `diterima: ${statuses}`);
 });
 
 test('kata sandi lebih dari 72 byte ditolak; login memakai email tanpa peduli huruf besar', async () => {

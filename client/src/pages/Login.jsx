@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import {
   Mail,
@@ -48,6 +48,24 @@ export default function Login() {
   const [info, setInfo] = useState('');
   const [lupaSandi, setLupaSandi] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [lockUntil, setLockUntil] = useState(0); // waktu (ms) tombol login boleh dipakai lagi
+  const [sisa, setSisa] = useState(0); // sisa detik hitung mundur
+
+  useEffect(() => {
+    if (!lockUntil) return undefined;
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((lockUntil - Date.now()) / 1000));
+      setSisa(left);
+      if (!left) {
+        setLockUntil(0);
+        setError('');
+      }
+    };
+    tick();
+    const timer = setInterval(tick, 500);
+    return () => clearInterval(timer);
+  }, [lockUntil]);
+  const terkunci = mode === 'login' && lockUntil > 0;
   const { user, refreshUser } = useAuth();
   const navigate = useNavigate();
 
@@ -93,6 +111,7 @@ export default function Login() {
       navigate('/app');
     } catch (err) {
       setError(err.message);
+      if (mode === 'login' && err.data?.retryAfter) setLockUntil(Date.now() + err.data.retryAfter * 1000);
       if (mode === 'login') setLupaSandi(Boolean(err.data?.lupaSandi));
     } finally {
       setBusy(false);
@@ -245,7 +264,7 @@ export default function Login() {
                 <input
                   type="email"
                   value={email}
-                  onChange={(e) => { setEmail(e.target.value); setLupaSandi(false); }}
+                  onChange={(e) => { setEmail(e.target.value); setLupaSandi(false); setLockUntil(0); setError(''); }}
                   required
                   placeholder="nama@qalamu.id"
                   className="w-full h-11 pl-10 pr-4 rounded-xl border border-[#DFD8C8] bg-cream/30 text-sm text-navy focus:outline-none focus:bg-white focus:border-tealbrand-500 focus:ring-4 focus:ring-tealbrand-500/15 transition"
@@ -321,7 +340,7 @@ export default function Login() {
               </div>
             )}
 
-            {mode === 'login' && lupaSandi && (
+            {mode === 'login' && (
               <button
                 type="button"
                 onClick={() => { setMode('reset'); setPassword(''); setName(''); setError(''); }}
@@ -332,11 +351,15 @@ export default function Login() {
             )}
 
             <button
-              disabled={busy}
+              disabled={busy || terkunci}
               type="submit"
-              className="w-full h-11 rounded-xl bg-gradient-to-r from-tealbrand-600 to-tealbrand-500 hover:from-tealbrand-700 hover:to-tealbrand-600 text-white text-sm font-semibold shadow-lg shadow-tealbrand-500/25 disabled:opacity-60 transition cursor-pointer"
+              className={`w-full h-11 rounded-xl text-white text-sm font-semibold transition ${
+                terkunci
+                  ? 'bg-slate-400 cursor-not-allowed'
+                  : 'bg-gradient-to-r from-tealbrand-600 to-tealbrand-500 hover:from-tealbrand-700 hover:to-tealbrand-600 shadow-lg shadow-tealbrand-500/25 disabled:opacity-60 cursor-pointer'
+              }`}
             >
-              {busy ? 'Memproses...' : mode === 'reset' ? 'Simpan Sandi Baru' : mode === 'login' ? `Masuk sebagai ${activeRoleObj?.label}` : `Daftar sebagai ${activeRoleObj?.label}`}
+              {terkunci ? `Coba lagi dalam ${Math.floor(sisa / 60)}:${String(sisa % 60).padStart(2, '0')}` : busy ? 'Memproses...' : mode === 'reset' ? 'Simpan Sandi Baru' : mode === 'login' ? `Masuk sebagai ${activeRoleObj?.label}` : `Daftar sebagai ${activeRoleObj?.label}`}
             </button>
           </form>
 
