@@ -34,6 +34,24 @@ const registerLimiter = rateLimit({
   handler: tooMany('Terlalu banyak pendaftaran dari alamat ini. Coba lagi nanti.'),
 });
 
+const resetLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: false,
+  legacyHeaders: false,
+  keyGenerator: (req) => 'reset:' + String((req.body && req.body.email) || '').trim().toLowerCase().slice(0, 254),
+  handler: tooMany('Terlalu banyak percobaan. Coba lagi dalam 15 menit atau minta bantuan guru.'),
+});
+const MAX_FAILED = 5;
+const PASSWORD_RULE = 'Kata sandi minimal 8 karakter, mengandung 1 huruf besar dan 1 angka';
+const passwordError = (pw) => {
+  if (pw.length < 8 || !/[A-Z]/.test(pw) || !/[0-9]/.test(pw)) return PASSWORD_RULE;
+  // bcrypt hanya membaca 72 byte pertama; sisanya diam-diam diabaikan
+  if (Buffer.byteLength(pw, 'utf8') > 72) return 'Kata sandi maksimal 72 karakter';
+  return null;
+};
+const normalizeName = (s) => s.trim().replace(/\s+/g, ' ').toLowerCase();
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ROLES = ['siswa', 'guru', 'admin'];
 const sign = (user) =>
@@ -54,13 +72,8 @@ router.post('/register', registerLimiter, async (req, res, next) => {
     if (name.length > 100) return res.status(400).json({ message: 'Nama maksimal 100 karakter' });
     if (email.length > 254 || !EMAIL_RE.test(email))
       return res.status(400).json({ message: 'Format email tidak valid' });
-    if (password.length < 8 || !/[A-Z]/.test(password) || !/[0-9]/.test(password))
-      return res.status(400).json({
-        message: 'Kata sandi minimal 8 karakter, mengandung 1 huruf besar dan 1 angka',
-      });
-    // bcrypt hanya membaca 72 byte pertama; sisanya diam-diam diabaikan
-    if (Buffer.byteLength(password, 'utf8') > 72)
-      return res.status(400).json({ message: 'Kata sandi maksimal 72 karakter' });
+    const pwError = passwordError(password);
+    if (pwError) return res.status(400).json({ message: pwError });
 
     const role = rawRole === undefined || rawRole === '' || rawRole === 'user' ? 'siswa' : rawRole;
     if (!ROLES.includes(role)) return res.status(400).json({ message: "Peran harus 'siswa', 'guru', atau 'admin'" });
@@ -109,7 +122,18 @@ router.post('/login', loginLimiter, loginEmailLimiter, async (req, res, next) =>
 
     const user = await db.get('SELECT * FROM users WHERE email = $1', [email.trim().toLowerCase()]);
     const ok = await bcrypt.compare(password.slice(0, 200), user ? user.password_hash : DUMMY_HASH);
-    if (!user || !ok) return res.status(401).json({ message: 'Email atau kata sandi salah' });
+    if (!user || !ok) {
+      let lupaSandi = false;
+      if (user && user.role === 'siswa') {
+        const row = await db.get(
+          'UPDATE users SET failed_logins = failed_logins + 1 WHERE id = $1 RETURNING failed_logins',
+          [user.id]
+        );
+        lupaSandi = row.failed_logins >= MAX_FAILED;
+      }
+      return res.status(401).json({ message: 'Email atau kata sandi salah', lupaSandi });
+    }
+    if (user.failed_logins) await db.query('UPDATE users SET failed_logins = 0 WHERE id = $1', [user.id]);
 
     const normalizedWanted = wantedRole === 'user' ? 'siswa' : wantedRole;
     if (normalizedWanted !== undefined && normalizedWanted !== user.role)
@@ -131,6 +155,27 @@ router.post('/login', loginLimiter, loginEmailLimiter, async (req, res, next) =>
         role: user.role,
       },
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Lupa Sandi: hanya akun siswa yang sudah salah sandi 5x, dan nama lengkapnya harus cocok
+router.post('/reset-password', resetLimiter, async (req, res, next) => {
+  try {
+    const { email, name, password } = req.body || {};
+    if (typeof email !== 'string' || typeof name !== 'string' || typeof password !== 'string' || !email.trim() || !name.trim())
+      return res.status(400).json({ message: 'Email, nama, dan kata sandi baru wajib diisi' });
+    const pwError = passwordError(password);
+    if (pwError) return res.status(400).json({ message: pwError });
+
+    const user = await db.get('SELECT id, name, role, failed_logins FROM users WHERE email = $1', [email.trim().toLowerCase()]);
+    if (!user || user.role !== 'siswa' || user.failed_logins < MAX_FAILED || normalizeName(user.name) !== normalizeName(name))
+      return res.status(403).json({ message: 'Belum bisa ganti sandi. Cek lagi email dan nama lengkapmu, atau minta bantuan guru.' });
+
+    const hash = await bcrypt.hash(password, 10);
+    await db.query('UPDATE users SET password_hash = $1, failed_logins = 0 WHERE id = $2', [hash, user.id]);
+    res.json({ message: 'Sandi baru sudah disimpan. Silakan masuk.' });
   } catch (err) {
     next(err);
   }

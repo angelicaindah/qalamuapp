@@ -28,7 +28,7 @@ export async function api(path, options = {}) {
       setToken(null);
       window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
     }
-    throw Object.assign(new Error(data.message || 'Terjadi kesalahan'), { status: res.status });
+    throw Object.assign(new Error(data.message || 'Terjadi kesalahan'), { status: res.status, data });
   }
   return data;
 }

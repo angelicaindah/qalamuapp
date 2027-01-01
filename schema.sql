@@ -12,6 +12,9 @@ CREATE TABLE IF NOT EXISTS users (
   CONSTRAINT users_role_check CHECK (role IN ('siswa', 'guru', 'admin'))
 );
 
+-- Hitungan salah sandi berturut-turut (untuk fitur Lupa Sandi)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS failed_logins INTEGER NOT NULL DEFAULT 0;
+
 CREATE TABLE IF NOT EXISTS corrections (
   id SERIAL PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -26,6 +29,9 @@ CREATE TABLE IF NOT EXISTS corrections (
   ai_model VARCHAR(100),
   created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Isi foto tulisan disimpan di database agar tidak hilang saat server deploy ulang
+ALTER TABLE corrections ADD COLUMN IF NOT EXISTS image_data BYTEA;
 
 ALTER TABLE corrections ADD COLUMN IF NOT EXISTS ai_model VARCHAR(100);
 

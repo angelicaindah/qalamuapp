@@ -13,7 +13,7 @@ const router = express.Router();
 router.use(auth);
 router.param('id', auth.validId);
 
-function present(r) {
+function present({ image_data, ...r }) {
   let mistakes = [];
   try {
     mistakes = r.mistakes ? JSON.parse(r.mistakes) : [];
@@ -96,11 +96,12 @@ router.post('/', correctionLimiter, upload.single('image'), async (req, res) => 
 
     const created = await db.get(
       `INSERT INTO corrections
-         (user_id, image_path, recognized_text, corrected_text, feedback, score, total_words, correct_words, mistakes, ai_model)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
+         (user_id, image_path, recognized_text, corrected_text, feedback, score, total_words, correct_words, mistakes, ai_model, image_data)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
       [
         req.user.id, filename, result.recognized_text, result.corrected_text, result.feedback, result.score,
         result.total_words, result.correct_words, JSON.stringify(result.mistakes), result.ai_model,
+        req.file.buffer,
       ]
     );
 
@@ -108,7 +109,7 @@ router.post('/', correctionLimiter, upload.single('image'), async (req, res) => 
     res.status(201).json(req.user.role === 'siswa' ? { ...sent, pending: true } : { ...sent, ...result });
   } catch (err) {
     console.error('Gagal memproses koreksi:', err);
-    // Bila penyimpanan ke database gagal, foto yang sudah tertulis di disk dibersihkan agar tidak menjadi berkas yatim
+    // Bila penyimpanan ke database gagal, foto di disk dibersihkan
     if (filename) removeFile(path.join(uploadDir, filename));
     const status = err.httpStatus || 500;
     res.status(status).json({ message: err.expose ? err.message : 'Gagal memproses koreksi tulisan' });
@@ -134,10 +135,13 @@ router.get('/', async (req, res, next) => {
 router.get('/:id/image', async (req, res, next) => {
   try {
     const r = await db.get(
-      'SELECT image_path FROM corrections WHERE id = $1 AND user_id = $2',
+      'SELECT image_path, image_data FROM corrections WHERE id = $1 AND user_id = $2',
       [req.params.id, req.user.id]
     );
     if (!r) return res.status(404).json({ message: 'Data tidak ditemukan' });
+    res.set('Cache-Control', 'private, max-age=0');
+    if (r.image_data) return res.type(path.extname(r.image_path)).send(r.image_data);
+    // Foto lama masih dibaca dari folder server
     const file = path.join(uploadDir, path.basename(r.image_path));
     if (!fs.existsSync(file)) return res.status(404).json({ message: 'Foto tidak ditemukan' });
     res.sendFile(file, { headers: { 'Cache-Control': 'private, max-age=0' } });

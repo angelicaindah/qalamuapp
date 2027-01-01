@@ -45,6 +45,8 @@ export default function Login() {
   const [adminCode, setAdminCode] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
+  const [lupaSandi, setLupaSandi] = useState(false);
   const [busy, setBusy] = useState(false);
   const { user, refreshUser } = useAuth();
   const navigate = useNavigate();
@@ -66,8 +68,20 @@ export default function Login() {
   const submit = async (e) => {
     e.preventDefault();
     setError('');
+    setInfo('');
     setBusy(true);
     try {
+      if (mode === 'reset') {
+        const res = await api('/api/auth/reset-password', {
+          method: 'POST',
+          body: { email: email.trim(), name: name.trim(), password },
+        });
+        setMode('login');
+        setPassword('');
+        setLupaSandi(false);
+        setInfo(res.message);
+        return;
+      }
       const endpoint = mode === 'login' ? '/api/auth/login' : '/api/auth/register';
       const body =
         mode === 'login'
@@ -79,6 +93,7 @@ export default function Login() {
       navigate('/app');
     } catch (err) {
       setError(err.message);
+      if (mode === 'login') setLupaSandi(Boolean(err.data?.lupaSandi));
     } finally {
       setBusy(false);
     }
@@ -155,16 +170,16 @@ export default function Login() {
           <div className="flex items-center justify-between gap-4 mb-6">
             <div>
               <h2 className="font-display text-2xl font-bold text-navy">
-                {mode === 'login' ? 'Ahlan Wasahlan!' : 'Buat Akun Baru'}
+                {mode === 'login' ? 'Ahlan Wasahlan!' : mode === 'reset' ? 'Buat Sandi Baru' : 'Buat Akun Baru'}
               </h2>
               <p className="text-xs text-slate-500 mt-1">
-                {activeRoleObj?.desc}
+                {mode === 'reset' ? 'Isi email, nama lengkap, lalu sandi barumu' : activeRoleObj?.desc}
               </p>
             </div>
             <div className="inline-flex p-1 rounded-xl bg-cream border border-[#E6DFD1] shrink-0">
               <button
                 type="button"
-                onClick={() => { setMode('login'); setError(''); }}
+                onClick={() => { setMode('login'); setPassword(''); setError(''); setInfo(''); setLupaSandi(false); }}
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
                   mode === 'login' ? 'bg-navy text-white shadow-sm' : 'text-slate-500 hover:text-navy'
                 }`}
@@ -173,7 +188,7 @@ export default function Login() {
               </button>
               <button
                 type="button"
-                onClick={() => { setMode('register'); setError(''); }}
+                onClick={() => { setMode('register'); setPassword(''); setError(''); setInfo(''); setLupaSandi(false); }}
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
                   mode === 'register' ? 'bg-navy text-white shadow-sm' : 'text-slate-500 hover:text-navy'
                 }`}
@@ -184,7 +199,7 @@ export default function Login() {
           </div>
 
           {/* Role Selector Cards */}
-          <div className={`grid gap-2.5 mb-5 ${adminMode ? 'grid-cols-1' : 'grid-cols-2'}`}>
+          {mode !== 'reset' && <div className={`grid gap-2.5 mb-5 ${adminMode ? 'grid-cols-1' : 'grid-cols-2'}`}>
             {visibleRoles.map(({ id, label, icon: Icon }) => {
               const active = role === id;
               return (
@@ -203,11 +218,11 @@ export default function Login() {
                 </button>
               );
             })}
-          </div>
+          </div>}
 
           {/* Form */}
           <form onSubmit={submit} className="space-y-3.5">
-            {mode === 'register' && (
+            {mode !== 'login' && (
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap</label>
                 <div className="relative">
@@ -230,7 +245,7 @@ export default function Login() {
                 <input
                   type="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => { setEmail(e.target.value); setLupaSandi(false); }}
                   required
                   placeholder="nama@qalamu.id"
                   className="w-full h-11 pl-10 pr-4 rounded-xl border border-[#DFD8C8] bg-cream/30 text-sm text-navy focus:outline-none focus:bg-white focus:border-tealbrand-500 focus:ring-4 focus:ring-tealbrand-500/15 transition"
@@ -239,7 +254,7 @@ export default function Login() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Kata Sandi</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">{mode === 'reset' ? 'Kata Sandi Baru' : 'Kata Sandi'}</label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
@@ -259,7 +274,7 @@ export default function Login() {
                   {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
-              {mode === 'register' && (
+              {mode !== 'login' && (
                 <div className="flex flex-wrap gap-3 mt-2 text-[11px]">
                   {[
                     { ok: pwRules.len, label: 'Min. 8 karakter' },
@@ -300,14 +315,40 @@ export default function Login() {
               </div>
             )}
 
+            {info && (
+              <div className="p-3 rounded-xl bg-tealbrand-50 border border-tealbrand-500 text-xs text-tealbrand-700 font-medium">
+                {info}
+              </div>
+            )}
+
+            {mode === 'login' && lupaSandi && (
+              <button
+                type="button"
+                onClick={() => { setMode('reset'); setPassword(''); setName(''); setError(''); }}
+                className="w-full text-sm font-bold text-tealbrand-700 underline cursor-pointer"
+              >
+                Lupa Sandi?
+              </button>
+            )}
+
             <button
               disabled={busy}
               type="submit"
               className="w-full h-11 rounded-xl bg-gradient-to-r from-tealbrand-600 to-tealbrand-500 hover:from-tealbrand-700 hover:to-tealbrand-600 text-white text-sm font-semibold shadow-lg shadow-tealbrand-500/25 disabled:opacity-60 transition cursor-pointer"
             >
-              {busy ? 'Memproses...' : mode === 'login' ? `Masuk sebagai ${activeRoleObj?.label}` : `Daftar sebagai ${activeRoleObj?.label}`}
+              {busy ? 'Memproses...' : mode === 'reset' ? 'Simpan Sandi Baru' : mode === 'login' ? `Masuk sebagai ${activeRoleObj?.label}` : `Daftar sebagai ${activeRoleObj?.label}`}
             </button>
           </form>
+
+          {mode === 'reset' && (
+            <button
+              type="button"
+              onClick={() => { setMode('login'); setPassword(''); setError(''); }}
+              className="mt-3 text-xs font-semibold text-slate-500 hover:text-navy cursor-pointer"
+            >
+              Kembali ke Masuk
+            </button>
+          )}
 
           {/* Quick Demo Fill */}
           {mode === 'login' && SHOW_DEMO && (
