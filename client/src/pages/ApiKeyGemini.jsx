@@ -112,7 +112,7 @@ export default function ApiKeyGemini() {
             <li>Salin key yang muncul.</li>
             <li>Tempel di bawah, lalu klik <b>Connect</b>.</li>
           </ol>
-          <p className="mt-2 text-xs text-slate-500">Khusus usia 18+. Jangan bagikan key ke siapa pun.</p>
+          <p className="mt-2 text-xs text-slate-500">Jangan bagikan key ke siapa pun.</p>
           <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs font-semibold text-tealbrand-700 underline">
             <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Buka Google AI Studio</a>
             <a href="https://ai.google.dev/gemini-api/docs/api-key" target="_blank" rel="noreferrer">Dokumentasi resmi</a>
