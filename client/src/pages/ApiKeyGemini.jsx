@@ -2,12 +2,10 @@ import { useEffect, useState } from 'react';
 import { KeyRound, Trash2, Pencil, Check, X, Plug, Unplug, Loader2, Eye, EyeOff } from 'lucide-react';
 import { api } from '../api/client';
 import GeminiUsage from './GeminiUsage';
-import { useAuth } from '../context/AuthContext';
 
 const fmt = (d) => (d ? new Date(d).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '-');
 
 export default function ApiKeyGemini() {
-  const { user } = useAuth();
   const [status, setStatus] = useState(null);
   const [keys, setKeys] = useState([]);
   const [model, setModel] = useState('gemini-3.6-flash');
@@ -106,22 +104,20 @@ export default function ApiKeyGemini() {
         {err && <p role="alert" className="text-xs text-red-600">{err}</p>}
         {ok && <p role="status" className="text-xs text-tealbrand-700">{ok}</p>}
 
-        {user.role !== 'siswa' && (
-          <details className="bg-white rounded-2xl border border-[#EAE3D5] px-4 py-3 text-sm text-slate-600">
-            <summary className="cursor-pointer font-semibold text-tealbrand-700">Cara mendapatkan API key</summary>
-            <ol className="list-decimal pl-5 mt-2 space-y-1">
-              <li>Buka Google AI Studio, lalu masuk dengan akun Google.</li>
-              <li>Klik <b>Create API key</b>.</li>
-              <li>Salin key yang muncul.</li>
-              <li>Tempel di bawah, lalu klik <b>Connect</b>.</li>
-            </ol>
-            <p className="mt-2 text-xs text-slate-500">Khusus usia 18+. Jangan bagikan key ke siapa pun.</p>
-            <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs font-semibold text-tealbrand-700 underline">
-              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Buka Google AI Studio</a>
-              <a href="https://ai.google.dev/gemini-api/docs/api-key" target="_blank" rel="noreferrer">Dokumentasi resmi</a>
-            </div>
-          </details>
-        )}
+        <details className="bg-white rounded-2xl border border-[#EAE3D5] px-4 py-3 text-sm text-slate-600">
+          <summary className="cursor-pointer font-semibold text-tealbrand-700">Cara mendapatkan API key</summary>
+          <ol className="list-decimal pl-5 mt-2 space-y-1">
+            <li>Buka Google AI Studio, lalu masuk dengan akun Google.</li>
+            <li>Klik <b>Create API key</b>.</li>
+            <li>Salin key yang muncul.</li>
+            <li>Tempel di bawah, lalu klik <b>Connect</b>.</li>
+          </ol>
+          <p className="mt-2 text-xs text-slate-500">Khusus usia 18+. Jangan bagikan key ke siapa pun.</p>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs font-semibold text-tealbrand-700 underline">
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Buka Google AI Studio</a>
+            <a href="https://ai.google.dev/gemini-api/docs/api-key" target="_blank" rel="noreferrer">Dokumentasi resmi</a>
+          </div>
+        </details>
 
         <form onSubmit={create} className="bg-white rounded-3xl border border-[#EAE3D5] p-4 space-y-3">
           <p className="font-display text-sm font-bold text-navy flex items-center gap-1.5"><Plug className="w-4 h-4" /> Hubungkan API key baru</p>
